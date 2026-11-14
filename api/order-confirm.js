@@ -5,6 +5,7 @@
 
 import crypto from "node:crypto";
 import { compatFetch } from "../lib/schema-compat.mjs";
+import { refreshCard } from "../lib/tg-card.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 '발주 완료' 버튼이 깨지지 않게(lib/schema-compat.mjs).
 const fetch = compatFetch;
@@ -197,9 +198,11 @@ export default async function handler(req, res) {
     const o = (Array.isArray(updated) && updated[0]) || null;
     const what = o ? (o.product_label || o.product_code || "주문") : "주문";
     const to = o && o.recipient_name ? ` · 받는분 ${o.recipient_name}` : "";
-    await sendTelegram(`✅ 발주 완료 처리 — ${kstHm()}\n${what}${to}\n${id}`);
+    // 주문 카드가 있으면 그 카드를 '✅ 발주함'으로 고친다(방에 새 메시지 없이). 옛 주문은 예전처럼 회신.
+    const edited = await refreshCard(id).catch(() => false);
+    if (!edited) await sendTelegram(`✅ 발주 완료 처리 — ${kstHm()}\n${what}${to}\n${id}`);
 
-    return page(res, true, "발주 확인 완료!", "챙긴 것으로 표시하고 단톡방에도 알렸어요. 마감 경고가 더 오지 않습니다.");
+    return page(res, true, "발주 확인 완료!", "챙긴 것으로 표시했어요. 텔레그램 주문 알림에도 보여요. 마감 경고가 더 오지 않습니다.");
   } catch (e) {
     return page(res, false, "오류가 발생했습니다.", "잠시 후 다시 시도해주세요.");
   }

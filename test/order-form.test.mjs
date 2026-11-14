@@ -79,15 +79,15 @@ async function pay(order, orderId, key) {
 test("메시지 카드: 문구가 사장님 텔레그램과 원장 '요청'에 실린다", { concurrency: false }, withEnv(ENV, async () => {
   const { res, row, telegrams } = await pay({ ...BASKET, cardMessage: "엄마 생신 축하드려요. — 막내", senderNote: "분홍 위주로" }, "AF20990101-CARD01", "pk_c1");
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-  assert.match(telegrams[0].text, /카드 문구: 엄마 생신 축하드려요\. — 막내/);
-  assert.doesNotMatch(telegrams[0].text, /메시지 카드: 안 넣음/);
+  assert.match(telegrams[0].text, /카드: 엄마 생신 축하드려요\. — 막내/);
+  assert.doesNotMatch(telegrams[0].text, /메시지 카드 안 넣음/);
   assert.match(row.note, /^\[카드\] 엄마 생신 축하드려요\. — 막내 분홍 위주로$/);
 }));
 
 test("메시지 카드 '안 넣기'는 사장님에게 '안 넣음'으로 보이고, 화환엔 카드 줄이 없다", { concurrency: false }, withEnv(ENV, async () => {
   const a = await pay({ ...BASKET }, "AF20990101-CARD02", "pk_c2");
   assert.equal(a.res.statusCode, 200, JSON.stringify(a.res.body));
-  assert.match(a.telegrams[0].text, /메시지 카드: 안 넣음/);
+  assert.match(a.telegrams[0].text, /메시지 카드 안 넣음/);
   assert.ok(!a.row.note, "카드를 안 넣으면 원장 요청 칸에 [카드] 가 없다");
 
   const WREATH_PC = "WC-01";
@@ -100,7 +100,7 @@ test("메시지 카드 '안 넣기'는 사장님에게 '안 넣음'으로 보이
     ...BASKET, productCode: WREATH_PC, category: "wreath", type: "funeral", productLabel: "근조화환", price: wp,
     venue: "OO장례식장", venueDetail: "3호실", ribbonLeft: "홍길동", ribbonRight: "삼가 고인의 명복을 빕니다" } } }, res);
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-  assert.doesNotMatch(telegrams[0].text, /메시지 카드|카드 문구/);
+  assert.doesNotMatch(telegrams[0].text, /메시지 카드|카드:/);
 }));
 
 test("메시지 카드 150자 초과는 결제 승인 전에 거절", { concurrency: false }, withEnv(ENV, async () => {

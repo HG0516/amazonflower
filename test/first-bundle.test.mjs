@@ -1218,7 +1218,7 @@ test("briefings and delivery warnings exclude refund-pending orders at query and
       url: "/api/check-deadlines?briefing=morning",
     }, briefRes);
     assert.equal(briefRes.statusCode, 200);
-    assert.equal(briefingQueries, 8, "briefing re-reads orders after the AI wait before sending");
+    assert.equal(briefingQueries, 9, "briefing re-reads orders after the AI wait before sending (+1 morning stale-event check)");
     assert.equal(numbersQueries, 1, "morning adds one read of yesterday's orders");
     assert.match(briefingText, /📊 어제 /);
     assert.match(briefingText, /Vercel 토큰을 넣으면/);
@@ -1340,7 +1340,8 @@ test("a refund started while a briefing is sent gets an immediate correction", {
       const method = String(options.method || "GET").toUpperCase();
       if (url.pathname === "/rest/v1/orders" && method === "GET") {
         if (url.searchParams.get("order_id")?.startsWith("in.")) return Response.json([{ ...row }]);
-        const isPending = url.searchParams.get("status") === "eq.new";
+        // 아침의 '지난 행사' 조회(event_at=lt.오늘)는 오늘 행사인 이 주문을 돌려주지 않는다.
+        const isPending = url.searchParams.get("status") === "eq.new" && !String(url.searchParams.get("event_at") || "").startsWith("lt.");
         return Response.json(isPending ? [{ ...row }] : [], {
           headers: { "Content-Range": isPending ? "0-0/1" : "0/0" },
         });

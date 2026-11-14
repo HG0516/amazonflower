@@ -3,6 +3,8 @@
 // Supabase pg_cron 이 주기적으로(예: 30분마다) Authorization 헤더로 이 엔드포인트를 호출한다.
 // 보호: CRON_SECRET (Authorization: Bearer <secret>). 미설정/불일치면 401.
 
+import { confirmToken, readCardRow } from "../lib/tg-card.mjs";
+import { handleKakaoEvents } from "../lib/kakao-sync.mjs";
 import crypto from "node:crypto";
 
 import { askClaude } from "../lib/ai.mjs";
@@ -43,7 +45,7 @@ function safeEq(a, b) {
   return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
-async function sendTelegram(text) {
+async function sendTelegram(text, reply_markup = null) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return false;
@@ -54,7 +56,7 @@ async function sendTelegram(text) {
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: tag + text, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chatId, text: tag + text, disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) }),
       signal: ac.signal,
     });
     return r.ok;
@@ -607,9 +609,16 @@ function kstDT(iso) {
   const sameDay = d.getUTCFullYear() === now.getUTCFullYear() && d.getUTCMonth() === now.getUTCMonth() && d.getUTCDate() === now.getUTCDate();
   return sameDay ? hm : `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm}`;
 }
+// "오전중"처럼 시각이 없는 주문은 event_at 이 자정(00:00)으로 들어 있다 — 00:00 대신 원래 말로 쓴다.
+function whenLabel(o) {
+  if (!o.event_at) return o.event_time || "시간미정";
+  const t = kstDT(o.event_at);
+  if (/(^| )00:00$/.test(t) && o.event_time) return t.replace(/(^| )?00:00$/, (m, sp) => (sp || "") + o.event_time).trim();
+  return t;
+}
 function briefLine(o) {
   const st = o.status === "ordered" ? "🟡" : o.status === "delivered" ? "✅" : "🔴";
-  const when = o.event_at ? kstDT(o.event_at) : (o.event_time || "시간미정");
+  const when = whenLabel(o);
   const who = [o.recipient_name, o.venue].filter(Boolean).join(" / ") || "받는분 미상";
   return ` ${st} ${when} ${o.product_label || o.product_code || "주문"} — ${who}`;
 }
@@ -623,7 +632,7 @@ async function briefingDigest(todayRows) {
   if (todayRows.length < 2) return null; // 1건이면 묶을 것이 없다
   const lines = todayRows
     .map((o) => {
-      const when = o.event_at ? kstDT(o.event_at) : (o.event_time || "시간미정");
+      const when = whenLabel(o);
       return `${when} | ${o.product_label || o.product_code || "주문"} | ${o.venue || "장소미상"} | ${o.recipient_name || ""}`;
     })
     .join("\n");
@@ -671,8 +680,9 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
       return { rows, total: Number.isFinite(total) ? total : rows.length };
     } catch { failed = true; return { rows: [], total: 0 }; }
   };
+  // 미결 = 오늘 이후 행사만. 이미 지난 행사가 '발주 전'으로 남은 건 아침에 따로 묻는다(staleP).
   const loadCurrent = () => Promise.all([
-    get(`status=eq.new&cancel_requested_at=is.null&order=event_at.asc.nullslast`, 12),
+    get(`status=eq.new&cancel_requested_at=is.null&or=(event_at.gte.${encodeURIComponent(todayS)},event_at.is.null)&order=event_at.asc.nullslast`, 12),
     get(`event_at=gte.${encodeURIComponent(todayS)}&event_at=lt.${encodeURIComponent(todayE)}&status=neq.canceled&cancel_requested_at=is.null&order=event_at.asc`, 12),
     get(`event_at=gte.${encodeURIComponent(tomorS)}&event_at=lt.${encodeURIComponent(tomorE)}&status=neq.canceled&cancel_requested_at=is.null&order=event_at.asc`, 12),
     kind === "morning"
@@ -693,10 +703,16 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
   const freshDigestInput = today.rows.map((o) => o.order_id).sort().join("|");
   if (digestInput !== freshDigestInput) digest = null;
 
+  const stale = kind === "morning"
+    ? await get(`status=eq.new&cancel_requested_at=is.null&event_at=lt.${encodeURIComponent(todayS)}&order=event_at.desc`, 8)
+    : { rows: [], total: 0 };
   const salesSum = sales.rows.reduce((s, o) => s + (Number(o.paid_amount || o.amount) || 0), 0);
   const salesLabel = kind === "morning" ? "어제 매출" : "오늘 매출";
   const quiet = !pending.total && !today.total && !tomorrow.total && !sales.total;
-  if (quiet && kind !== "morning") return { sent: false, reason: "quiet" }; // 조용하면 아침에만 알림
+  // 점심·저녁은 할 일이 있을 때만(11/14 형구 — 같은 내용이 하루 세 번 오던 것). 매출만 있으면 보내지 않는다.
+  const todayOpen = today.rows.filter((o) => o.status !== "delivered").length;
+  const busy = pending.total > 0 || todayOpen > 0 || (kind === "evening" && tomorrow.total > 0);
+  if (kind !== "morning" && !busy) return { sent: false, reason: "quiet" };
 
   const kstNow = new Date(Date.now() + 9 * 3600000);
   const dateStr = `${kstNow.getUTCMonth() + 1}/${kstNow.getUTCDate()}(${"일월화수목금토"[kstNow.getUTCDay()]})`;
@@ -717,7 +733,7 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
     for (const o of tomorrow.rows) L.push(briefLine(o));
   }
   L.push(`\n💰 ${salesLabel} ${salesSum.toLocaleString()}원 (${sales.total}건)`);
-  if (quiet) L.push("\n오늘은 조용해요. 좋은 하루 되세요 🌿");
+  if (quiet) L.push("\n오늘 할 일 없어요.");
   const numbers = numbersP ? await numbersP : null;
   if (numbers) L.push(`\n${numbers}`);
   const weekly = weeklyP ? await weeklyP : null;
@@ -726,7 +742,18 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
   L.push(`\n주문 관리 → ${base}/admin-orders.html`);
   const ok = await sendTelegram(L.join("\n"));
   if (!ok) return { sent: false };
+  // 환불 정정이 브리핑 바로 뒤에 붙어야 하므로, 정정 확인을 먼저 끝낸 뒤 지난 행사를 묻는다.
+  const result = await briefingPostcheck(pending, today, tomorrow, kind, SUPABASE_URL, sbHeaders);
+  // 지난 행사인데 아직 '발주 전'인 주문 — 목록에 계속 끼어 있던 것. 아침에 한 번 따로 묻는다.
+  if (stale.total) {
+    const S = [`❓ 지난 행사 ${stale.total}건 확인 필요`, "배송이 끝났으면 관리 화면에서 배송완료로 바꿔 주세요. 그 뒤로는 안 물어봐요."];
+    for (const o of stale.rows) S.push(`· ${whenLabel(o)} ${o.product_label || o.product_code || "주문"}${o.venue ? ` · ${o.venue}` : ""}`);
+    await sendTelegram(S.join("\n"), { inline_keyboard: [[{ text: "확인하러 가기", url: `${base}/admin-orders.html` }]] });
+  }
+  return result;
+}
 
+async function briefingPostcheck(pending, today, tomorrow, kind, SUPABASE_URL, sbHeaders) {
   // 두 번째 snapshot과 Telegram 발송 사이에 환불 hold가 생기면, 환불 중지
   // 메시지 뒤로 stale 브리핑이 도착할 수 있다. 본문에 실제로 실린 운영 주문만
   // 전송 직후 다시 확인해 마지막 메시지를 정정한다. 이 조회보다 늦게 시작된
@@ -771,6 +798,17 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
 }
 
 export default async function handler(req, res) {
+  // 맥 카톡 발주방 감시 → 주문 반영(lib/kakao-sync). 전용 열쇠로만, 크론 열쇠와 섞지 않는다.
+  if (req.method === "POST" && /[?&]mode=kakao(&|$)/.test(req.url || "")) {
+    const ks = process.env.KAKAO_WATCH_SECRET;
+    if (!ks || ks.length < 24 || !safeEq(req.headers.authorization || "", `Bearer ${ks}`)) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    let body = req.body;
+    if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
+    const out = await handleKakaoEvents(body || {});
+    return res.status(out.status).json(out.json);
+  }
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEq(req.headers.authorization || "", `Bearer ${secret}`)) {
     return res.status(401).json({ error: "unauthorized" });
@@ -854,11 +892,12 @@ export default async function handler(req, res) {
   catch (e) { console.error("card cleanup:", e && e.message); cards = { error: "card_cleanup_failed" }; }
 
   const now = new Date();
-  const until = new Date(now.getTime() + ALERT_WINDOW_HOURS * 3600000);
+  // "오전중"처럼 시각 없는 주문(event_at = 자정)은 3시간 전이면 밤 9시라 늦다 → 전날 저녁 6시부터.
+  const until = new Date(now.getTime() + 6 * 3600000);
   const floor = new Date(now.getTime() - GRACE_PAST_HOURS * 3600000);
 
   // 미배송(new) + 아직 경고 안 함 + 행사시각이 [지금-24h, 지금+3h] (지난 미배송도 포함)
-  const q = `${SUPABASE_URL}/rest/v1/orders?select=id,product_label,recipient_name,venue,order_type,event_time,event_at`
+  const q = `${SUPABASE_URL}/rest/v1/orders?select=id,order_id,product_label,recipient_name,venue,order_type,event_time,event_at`
     + `&status=eq.new&alerted_at=is.null`
     + `&cancel_requested_at=is.null`
     + `&event_at=gte.${encodeURIComponent(floor.toISOString())}`
@@ -873,6 +912,9 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(502).json({ error: "query_exception", detail: e.message });
   }
+  const isMidnight = (iso) => { const d = new Date(Date.parse(iso) + 9 * 3600000); return d.getUTCHours() === 0 && d.getUTCMinutes() === 0; };
+  rows = (Array.isArray(rows) ? rows : []).filter((o) =>
+    !o.event_at || isMidnight(o.event_at) || Date.parse(o.event_at) <= now.getTime() + ALERT_WINDOW_HOURS * 3600000);
 
   let alerted = 0;
   for (const o of rows) {
@@ -946,14 +988,26 @@ export default async function handler(req, res) {
     const diffH = ev ? Math.round((ev.getTime() - now.getTime()) / 3600000) : null;
     const kind = o.order_type === "funeral" ? "발인/조문" : o.order_type === "wedding" ? "예식" : "행사";
     const past = diffH != null && diffH < 0;
-    const when = diffH == null ? "" : past ? ` (⏰ 약 ${-diffH}시간 지남!)` : ` (약 ${diffH}시간 후)`;
+    // 이 경고는 status=new(발주 전)만 대상이다 — '배송완료'가 아니라 '발주'를 말해야 맞다.
+    const midnight = ev && isMidnight(o.event_at);
+    const evDay = ev ? new Date(ev.getTime() + 9 * 3600000) : null;
+    const dayStr = evDay ? `${evDay.getUTCMonth() + 1}/${evDay.getUTCDate()}` : "";
+    const when = diffH == null ? (o.event_time || "")
+      : midnight ? `${past ? "" : "내일 "}(${dayStr}) ${o.event_time || "오전"}`
+      : past ? `${o.event_time || ""} · 약 ${-diffH}시간 지남` : `${o.event_time || ""} · 약 ${diffH}시간 후`;
     const lines = [
-      past ? "🚨 이미 지났는데 미배송!" : "⚠️ 미배송 확인 필요!",
-      `${o.product_label || "주문"} — ${[o.recipient_name, o.venue].filter(Boolean).join(" / ")}`,
-      `${kind} ${o.event_time || ""}${when}`,
-      "아직 '배송완료' 처리가 안 됐어요. 확인해주세요.",
-    ];
-    const ok = await sendTelegram(lines.join("\n"));
+      past ? "🚨 행사가 지났는데 발주 기록이 없어요" : "🚨 아직 발주 전이에요",
+      `${o.product_label || "주문"} · ${kind} ${when}`.trim(),
+      [o.venue, o.recipient_name].filter(Boolean).join(" · "),
+      past ? "이미 보냈으면 '발주함'을 눌러 주세요." : "카톡 발주방에 아직 안 보냈어요.",
+    ].filter(Boolean);
+    const card = o.order_id ? await readCardRow(o.order_id).catch(() => null) : null;
+    const kb = o.order_id ? { inline_keyboard: [[
+      ...(card && card.tg_card && card.tg_card.copy ? [{ text: "📋 발주문 복사", copy_text: { text: card.tg_card.copy } }] : []),
+      ...(confirmToken(o.order_id) ? [{ text: "✅ 발주함", url: `${(process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr").replace(/\/+$/, "")}/api/order-confirm?id=${encodeURIComponent(o.order_id)}&t=${confirmToken(o.order_id)}` }] : []),
+    ]] } : null;
+    let ok = await sendTelegram(lines.join("\n"), kb && kb.inline_keyboard[0].length ? kb : null);
+    if (!ok && kb) ok = await sendTelegram(lines.join("\n"));
     if (ok) {
       alerted++;
       // 전송 중 환불이 시작됐다면 앞선 경고를 명시적으로 무효화한다.

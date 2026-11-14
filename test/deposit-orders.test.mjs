@@ -413,7 +413,7 @@ test("여러 상품: 합계가 맞으면 한 번에 승인되고, 사장님 문�
     const row = inserts.find((r) => r.order_id === orderId);
     assert.match(row.product_label, /외 1건$/);
     assert.match(row.note, /\[상품 2가지: .+ · 노을빛 ×2\]/);
-    assert.match(telegrams[0].text, /상품 2가지 \(같은 곳으로\):/);
+    assert.match(telegrams[0].text, /상품 2가지 \(같은 곳으로\)\n/);
     assert.match(telegrams[0].text, /· 노을빛 ×2/);
   }));
 
@@ -477,7 +477,7 @@ test("계좌이체(에스크로 고름): 바로 접수(new), 손님 화면에 �
     assert.ok(row, "주문이 저장돼야 한다");
     assert.ok(row.status === undefined || row.status === "new", "돈이 들어온 계좌이체는 바로 접수(DB 기본값 new) — 입금 대기 아님");
     assert.equal(row.payment_method, "계좌이체");
-    assert.match(telegrams[0].text, /결제수단: 계좌이체/);
+    assert.match(telegrams[0].text, /새 주문 · [\d,]+원 · 계좌이체/);
     assert.match(telegrams[0].text, /구매안전\(에스크로\).+배송 완료/);
     assert.ok(telegrams[0].reply_markup, "접수 주문엔 '발주 완료' 버튼이 붙는다");
   }));
@@ -493,6 +493,6 @@ test("에스크로를 안 고른 결제엔 에스크로 안내가 없고, 간편
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.payment.useEscrow, undefined);
     assert.equal(res.body.payment.cashReceipt, undefined);
-    assert.match(telegrams[0].text, /결제수단: 간편결제 \(네이버페이\)/);
+    assert.match(telegrams[0].text, /새 주문 · [\d,]+원 · 간편결제 \(네이버페이\)/);
     assert.doesNotMatch(telegrams[0].text, /에스크로/);
   }));

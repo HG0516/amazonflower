@@ -24,6 +24,7 @@ import {
 import { beginOrderCancellation } from "../lib/order-coordination.mjs";
 import { AWAITING, BANK_TRANSFER, EXPIRED, MANUAL_BANK, VA_METHOD, markDeposited, readOrderRow } from "../lib/deposit-orders.mjs";
 import { compatFetch, compatFetchJson } from "../lib/schema-compat.mjs";
+import { refreshCard } from "../lib/tg-card.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 조회가 깨지지 않게(lib/schema-compat.mjs).
 // 이 파일 안의 fetch 는 전부 이걸 거친다. orders 가 아닌 요청은 그대로 통과.
@@ -774,7 +775,9 @@ export default async function handler(req, res) {
       const o = updated[0] || {};
       const LBL = { new: "접수(발주 전)로 되돌림", ordered: "발주 완료 처리", delivered: "배송완료 처리" };
       const EMO = { new: "↩️", ordered: "✅", delivered: "🚚" };
-      await notifyChange(
+      // 주문 카드가 있으면 카드만 고친다(같은 배송완료 알림이 여러 번 쌓이던 것 방지). 없으면 예전처럼 한 줄.
+      const edited = await refreshCard(orderId).catch(() => false);
+      if (!edited) await notifyChange(
         `${EMO[status] || "📋"} ${LBL[status] || status} — 관리 화면`
         + `\n${o.product_label || o.product_code || "주문"}${o.recipient_name ? ` · 받는분 ${o.recipient_name}` : ""}`
         + `\n${orderId}`

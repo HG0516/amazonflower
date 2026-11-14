@@ -122,7 +122,7 @@ test("주소가 들어온 뒤 사장님 텔레그램은 평소 주문처럼 버�
   const value = { address: "서울 성동구 왕십리로 12", address_detail: "101동", filled_phone: "01055556666", deliver_date: "2026-11-05", deliver_slot: "pm", delivery_note: "", extra_fee: 20000 };
   const order = filledOrderForNotice(ORDER, null, value, { first: true });
   await notifyTelegram(order, { orderId: OID, totalAmount: 58000, status: "DONE" });
-  assert.match(db.tg[0].text, /\[새 주문\]/);
+  assert.match(db.tg[0].text, /🌸 새 주문 · /);
   assert.match(db.tg[0].text, /받는 분이 주소를 넣었어요/);
   assert.match(db.tg[0].text, /추가 배송비 20,000원/);
   assert.match(db.tg[0].text, /왕십리로/);

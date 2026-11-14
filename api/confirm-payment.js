@@ -141,6 +141,7 @@ const PRODUCT_LABELS = {
 // ── 솔라피 HMAC-SHA256 서명 (Node crypto) ───────────────────────────────
 import crypto from "crypto";
 import { bankName as bankNameOf } from "../lib/banks.mjs";
+import { buildCopyText, cardKeyboard, niceDate, saveCard, statusLines } from "../lib/tg-card.mjs";
 
 function buildSolapiAuthHeader(apiKey, apiSecret) {
   const dateTime = new Date().toISOString();
@@ -253,6 +254,86 @@ function buildOwnerMessage(order, payment) {
   }
 
   return lines.join("\n");
+}
+
+// 텔레그램 주문 카드 본문(2026-11, lib/tg-card.mjs). 문자용 buildOwnerMessage 와 같은 사실을 담되
+// 맨 위에 무엇·언제·어디를, 결제수단·원문 같은 대조용은 아래로 줄인다. 상태 줄은 tg-card 가 붙인다.
+// { text, copy } — copy 는 카톡 발주문(256자 넘으면 null).
+function buildOwnerCard(order, payment) {
+  const L = [];
+  const amount = Number(payment.totalAmount);
+  const payLabel = paymentMethodLabel(payment);
+  L.push(`🌸 새 주문 · ${Number.isFinite(amount) ? amount.toLocaleString() + "원" : "-"}${payLabel ? ` · ${payLabel}` : ""}`);
+  const tags = Array.isArray(order.confirmTags) ? order.confirmTags.filter(Boolean).slice(0, 4) : [];
+  if (tags.length) L.push(`⚠️ 확인 필요: ${tags.map((t) => String(t).slice(0, 10)).join(" · ")}`);
+  if (order.gift && order.giftFilled) {
+    L.push(order.giftFilled === "edited" ? "🎁 선물 · 받는 분이 주소·날짜를 고쳤어요 (이 내용이 최신)" : "🎁 선물 · 받는 분이 주소를 넣었어요");
+    if (Number(order.giftExtraFee) > 0) {
+      L.push(`먼 지역 추가 배송비 ${Number(order.giftExtraFee).toLocaleString()}원 · 결제되면 맞춤 결제 주문으로 따로 와요`);
+      if (order.giftExtraFeeUrl) L.push(`보내는 분 결제 링크(문자가 안 갔으면 이걸 보내 주세요): ${order.giftExtraFeeUrl}`);
+    }
+  }
+  if (payment && payment.useEscrow === true) L.push("🛡 구매안전(에스크로) 결제: 배달 후 토스 상점관리자에서 '배송 완료'를 등록해야 정산돼요");
+  L.push("");
+
+  let product;
+  if (Array.isArray(order.items) && order.items.length >= 2) {
+    product = `상품 ${order.items.length}가지 (같은 곳으로)\n` + order.items.map((it) => {
+      const tl = Array.isArray(it.toppings) && it.toppings.length ? ` (+${it.toppings.map((t) => TOPPING_LABELS[t] || t).join("·")})` : "";
+      return `· ${it.name || it.productCode}${Number(it.quantity) > 1 ? ` ×${it.quantity}` : ""}${tl}`;
+    }).join("\n");
+  } else {
+    const tops = Array.isArray(order.toppings) ? order.toppings : [];
+    product = `${order.productLabel || "-"}${order.quantity && Number(order.quantity) > 1 ? ` ×${order.quantity}` : ""}`
+      + (tops.length ? ` (+${tops.map((t) => TOPPING_LABELS[t] || t).join("·")})` : "");
+  }
+  const when = order.date ? niceDate(order.date, order.time) : "";
+  const evLabel = order.type === "funeral" ? "발인" : order.type === "wedding" ? "예식" : "행사";
+  const evLine = order.eventTime ? `${evLabel} ${order.eventTime} (이 전에 도착)` : "";
+  const venueName = order.venue || order.venueName || "";
+  const place = [venueName, order.venueDetail].filter(Boolean).join(" ");
+  const address = order.address || order.venueAddress || "";
+  const recipient = [
+    order.recipientName ? `받는분 ${order.recipientName}` : "",
+    order.chiefMourner ? `상주 ${order.chiefMourner}` : "",
+  ].filter(Boolean).join(" · ");
+  const ribbon = order.ribbonText || [order.ribbonLeft, order.ribbonRight].filter(Boolean).join(" / ");
+
+  L.push(product);
+  if (when || evLine) L.push([when, evLine].filter(Boolean).join(" · "));
+  if (place) L.push(place);
+  if (address && address !== place) L.push(address);
+  if (recipient) L.push(recipient);
+  if (order.recipientPhone) L.push(`받는분 연락처 ${order.recipientPhone}`);
+  if (ribbon) L.push(`리본: ${ribbon}`);
+  if (order.cardMessage) L.push(`카드: ${order.cardMessage}`);
+  else if (order.category === "basket") L.push("메시지 카드 안 넣음");
+  if (order.delivReq) L.push(`배송요청: ${order.delivReq}`);
+  if (order.entrancePw) L.push(`공동현관: ${order.entrancePw}`);
+  if (order.senderNote) L.push(`부탁: ${order.senderNote}`);
+  L.push("");
+  const orderer = order.senderName || order.ordererName;
+  const ordererPhone = order.senderPhone || order.ordererPhone;
+  L.push(`주문자 ${orderer || "-"} ${ordererPhone || ""}`.trim());
+  if (order.buyerType === "corp" && order.corpName) {
+    L.push(`법인 ${order.corpName} (${order.corpRegNo || "-"}) 계산서→${order.corpEmail || "-"}`);
+  }
+  // 이 줄 모양은 바꾸지 말 것 — 사진 답장이 이 줄로 주문을 찾는다(lib/sent-photos orderIdFromAlarm).
+  L.push(`주문번호: ${payment.orderId}`);
+  const srcUrl = order.sourceUrl || (typeof order.src === "string" && /^https?:\/\//i.test(order.src) ? order.src : "");
+  const srcText = order.sourceText || (!srcUrl ? order.src : "");
+  if (srcUrl) L.push(`원문: ${srcUrl}`);
+  else if (srcText) {
+    const t = String(srcText).replace(/\s+/g, " ").trim();
+    L.push(`원문: ${t.length > 300 ? t.slice(0, 300) + " …" : t}`);
+  }
+
+  const copy = buildCopyText({
+    orderId: payment.orderId, product, when: [when, evLine].filter(Boolean).join(" · "),
+    place, address: address !== place ? address : "", recipient, ribbon,
+    card: order.cardMessage || "", request: [order.delivReq, order.entrancePw ? `공동현관 ${order.entrancePw}` : ""].filter(Boolean).join(" · "),
+  });
+  return { text: L.join("\n"), copy, refund: tags.length > 0 };
 }
 
 // 손님이 받는 주문 확인 문자. 사장님용과 달리 원가·내부 메모는 절대 넣지 않는다.
@@ -457,30 +538,16 @@ export async function notifyTelegram(order, payment) {
   const tag = process.env.PROJECT_TAG ? `[${process.env.PROJECT_TAG}] ` : "";
   const waitingVa = isWaitingVirtualAccount(payment);
   const giftWaiting = !!(order.gift && !order.giftFilled);
-  const text = tag + (giftWaiting ? giftOwnerWaitingText(order, payment)
-    : waitingVa ? ownerWaitingText(vaWaitingFacts(order, payment)) : buildOwnerMessage(order, payment));
-  // 발주 누락방지: '발주 완료 처리' 버튼. 누르면 status=ordered 가 되어 마감 경고 대상에서 빠진다.
-  // 입금 전 가상계좌는 버튼을 달지 않는다 — 입금 확인 알림(lib/deposit-orders)에 따로 붙는다.
-  let reply_markup;
-  // 주소 전 선물에도 버튼을 달지 않는다. 받는 분이 주소를 넣으면 버튼 달린 알림이 다시 간다.
+  // 발주 누락방지: 카드의 '✅ 발주함' 버튼. 누르면 status=ordered 가 되어 마감 경고 대상에서 빠진다.
+  // 입금 전 가상계좌·주소 전 선물은 버튼 없이 예전 본문 — 입금·주소가 들어오면 카드가 다시 간다.
   const oid = waitingVa || giftWaiting ? "" : (payment.orderId || "");
-  const cs = process.env.CRON_SECRET || process.env.TOSS_SECRET_KEY || "";
-  if (oid && cs) {
-    const tk = crypto.createHmac("sha256", cs).update("confirm:" + oid).digest("hex").slice(0, 20);
-    const base = process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr";
-    const rows = [[
-      { text: "✅ 발주 완료 처리", url: `${base}/api/order-confirm?id=${encodeURIComponent(oid)}&t=${tk}` },
-      { text: "📷 완료사진", url: `${base}/admin-order.html?order=${encodeURIComponent(oid)}` }
-    ]];
-    // 환불 버튼 — 전용 시크릿(REFUND_LINK_SECRET)이 있을 때만. 토큰=주문+발급월 결박(당월·전월만 유효).
-    const rs = process.env.REFUND_LINK_SECRET;
-    if (rs) {
-      const d = new Date(Date.now() + 9 * 3600000);
-      const ym = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-      const ck = crypto.createHmac("sha256", rs).update(`cancel:${oid}:${ym}`).digest("hex").slice(0, 24);
-      rows.push([{ text: "💸 결제취소(환불)", url: `${base}/api/order-confirm?mode=cancel&id=${encodeURIComponent(oid)}&t=${ck}` }]);
-    }
-    reply_markup = { inline_keyboard: rows };
+  let text, reply_markup, card = null;
+  if (oid) {
+    card = buildOwnerCard(order, payment);
+    text = tag + [card.text, "", ...statusLines({ status: "new" })].join("\n");
+    reply_markup = cardKeyboard(oid, "new", { copy: card.copy, refund: card.refund });
+  } else {
+    text = tag + (giftWaiting ? giftOwnerWaitingText(order, payment) : ownerWaitingText(vaWaitingFacts(order, payment)));
   }
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 4000);
@@ -491,7 +558,23 @@ export async function notifyTelegram(order, payment) {
       body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) }),
       signal: ac.signal,
     });
-    const data = await res.json().catch(() => null);
+    let data = await res.json().catch(() => null);
+    // 복사 버튼을 못 받는 방·버전이면 400(버튼 오류) — 복사 버튼만 빼고 한 번 더(알림이 안 가는 것보다 낫다).
+    // 다른 400(채팅방·본문 오류)은 다시 보내도 같으니 그대로 실패로 둔다.
+    if (res.status === 400 && card && card.copy && /button|keyboard|markup|copy/i.test(String(data && data.description || ""))) {
+      card.copy = null;
+      const res2 = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true, reply_markup: cardKeyboard(oid, "new", { refund: card.refund }) }),
+        signal: ac.signal,
+      });
+      data = await res2.json().catch(() => null);
+      if (res2.ok && data && data.ok === true) {
+        if (data.result && data.result.message_id) await saveCard(oid, { id: data.result.message_id, text: tag + card.text, copy: null, refund: card.refund }).catch(() => false);
+        return { sent: true };
+      }
+    }
     if (!res.ok || !data || data.ok !== true) {
       // Telegram 오류 응답이 주문 본문을 되돌려줄 수 있으므로 상태코드만 남긴다.
       console.error("텔레그램 발송 실패:", res.status);
@@ -500,6 +583,10 @@ export async function notifyTelegram(order, payment) {
         ...(res.status === 408 || res.status === 429 || res.status >= 500 || (res.ok && !data)
           ? { uncertain: true } : {}),
       };
+    }
+    // 카드 번호를 저장해 두면 발주·배송 때 이 메시지를 고친다(lib/tg-card). 실패해도 알림은 이미 갔다.
+    if (card && data.result && data.result.message_id) {
+      await saveCard(oid, { id: data.result.message_id, text: tag + card.text, copy: card.copy, refund: card.refund }).catch(() => false);
     }
     return { sent: true };
   } catch (err) {

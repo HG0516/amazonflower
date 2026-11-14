@@ -25,6 +25,7 @@ import {
   sendTransactionalText,
 } from "../lib/solapi.mjs";
 import { photoNoticeEffective } from "../lib/setup-status.mjs";
+import { refreshCard } from "../lib/tg-card.mjs";
 
 export const config = { runtime: "nodejs" };
 
@@ -393,6 +394,8 @@ export default async function handler(req, res) {
     ).catch(() => {});
     return res.status(409).json({ error: "환불 절차가 시작되어 고객에게 배송완료 문자를 보내지 않았습니다." });
   }
+  // 사진이 붙어 배송완료가 됐다 — 텔레그램 주문 카드에 '🚚 배송 완료 · 사진 있음'을 붙인다(새 메시지 없음).
+  await refreshCard(oid).catch(() => false);
   if (notice.error === "photo_notice_busy") {
     // 관리자 재전송이 먼저 lease를 잡은 경우다. 사진 저장은 성공했고 그 한
     // 작업만 문자를 보내므로 업로드 자체를 실패로 보이지 않는다.
