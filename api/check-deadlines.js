@@ -609,8 +609,8 @@ function kstDT(iso) {
 }
 function briefLine(o) {
   const st = o.status === "ordered" ? "🟡" : o.status === "delivered" ? "✅" : "🔴";
-  const when = o.event_at ? kstDT(o.event_at) : (o.event_time || "시간미정");
-  const who = [o.recipient_name, o.venue].filter(Boolean).join(" / ") || "받는분 미상";
+  const when = o.event_at ? kstDT(o.event_at) : (o.event_time || "시간 미정");
+  const who = [o.recipient_name, o.venue].filter(Boolean).join(" / ") || "받는 분 미정";
   return ` ${st} ${when} ${o.product_label || o.product_code || "주문"} — ${who}`;
 }
 
@@ -703,7 +703,7 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
   const L = [`${meta.emoji} ${meta.label} — ${dateStr}`];
   if (digest) L.push(`\n${digest}`);
   if (pending.total) {
-    L.push(`\n📋 미결 주문 ${pending.total}건 (아직 발주 전)`);
+    L.push(`\n📋 아직 발주 안 한 주문 ${pending.total}건`);
     for (const o of pending.rows.slice(0, 8)) L.push(briefLine(o));
     if (pending.total > 8) L.push(` … 외 ${pending.total - 8}건 — 관리 화면에서 확인`);
   }
@@ -748,7 +748,7 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
       { headers: sbHeaders },
     );
     if (!checked.ok) {
-      const correctionSent = await sendTelegram("⚠️ 방금 브리핑의 환불 상태를 재확인하지 못했습니다. 발주 전 관리 화면을 확인해주세요.");
+      const correctionSent = await sendTelegram("⚠️ 방금 브리핑의 환불 상태를 다시 확인하지 못했어요. 발주 전에 관리 화면을 꼭 확인해 주세요.");
       return { sent: true, postcheck: false, correctionSent };
     }
     const current = await checked.json().catch(() => []);
@@ -765,7 +765,7 @@ async function runBriefing(kind, SUPABASE_URL, sbHeaders) {
     }
     return { sent: true, postcheck: true };
   } catch {
-    const correctionSent = await sendTelegram("⚠️ 방금 브리핑의 환불 상태를 재확인하지 못했습니다. 발주 전 관리 화면을 확인해주세요.");
+    const correctionSent = await sendTelegram("⚠️ 방금 브리핑의 환불 상태를 다시 확인하지 못했어요. 발주 전에 관리 화면을 꼭 확인해 주세요.");
     return { sent: true, postcheck: false, correctionSent };
   }
 }
@@ -858,7 +858,7 @@ export default async function handler(req, res) {
   const floor = new Date(now.getTime() - GRACE_PAST_HOURS * 3600000);
 
   // 미배송(new) + 아직 경고 안 함 + 행사시각이 [지금-24h, 지금+3h] (지난 미배송도 포함)
-  const q = `${SUPABASE_URL}/rest/v1/orders?select=id,product_label,recipient_name,venue,order_type,event_time,event_at`
+  const q = `${SUPABASE_URL}/rest/v1/orders?select=id,order_id,product_label,recipient_name,venue,order_type,event_time,event_at`
     + `&status=eq.new&alerted_at=is.null`
     + `&cancel_requested_at=is.null`
     + `&event_at=gte.${encodeURIComponent(floor.toISOString())}`
@@ -946,12 +946,18 @@ export default async function handler(req, res) {
     const diffH = ev ? Math.round((ev.getTime() - now.getTime()) / 3600000) : null;
     const kind = o.order_type === "funeral" ? "발인/조문" : o.order_type === "wedding" ? "예식" : "행사";
     const past = diffH != null && diffH < 0;
-    const when = diffH == null ? "" : past ? ` (⏰ 약 ${-diffH}시간 지남!)` : ` (약 ${diffH}시간 후)`;
+    // 반올림해 0시간이면 "약 0시간 후"가 된다 → "1시간 안"으로(11/29).
+    const when = diffH == null ? "" : past ? ` (⏰ 약 ${-diffH}시간 지남!)` : diffH === 0 ? " (1시간 안)" : ` (약 ${diffH}시간 후)`;
+    // 경고에서 바로 그 주문을 열 수 있게 관리 화면 주소를 붙인다(11/29). 주문번호가 이상하면 목록으로.
+    const adminBase = (process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr").replace(/\/+$/, "");
+    const openUrl = /^[A-Za-z0-9._-]{4,64}$/.test(String(o.order_id || ""))
+      ? `${adminBase}/admin-order.html?order=${encodeURIComponent(o.order_id)}` : `${adminBase}/admin-orders.html`;
     const lines = [
       past ? "🚨 이미 지났는데 미배송!" : "⚠️ 미배송 확인 필요!",
       `${o.product_label || "주문"} — ${[o.recipient_name, o.venue].filter(Boolean).join(" / ")}`,
-      `${kind} ${o.event_time || ""}${when}`,
-      "아직 '배송완료' 처리가 안 됐어요. 확인해주세요.",
+      `${kind}${o.event_time ? " " + o.event_time : ""}${when}`,
+      "아직 '배송완료' 처리가 안 됐어요. 확인해 주세요.",
+      `주문 열기 → ${openUrl}`,
     ];
     const ok = await sendTelegram(lines.join("\n"));
     if (ok) {

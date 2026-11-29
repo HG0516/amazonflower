@@ -44,7 +44,9 @@ export const config = { runtime: "nodejs" };
 // 사장님이 상품·옵션·사진을 바꾸면 단톡방에 남긴다. 손님에게 보이는 것이 바뀌는데
 // 아무도 모르는 상태를 없애기 위한 것 — 감사 흔적 겸 "이거 누가 바꿨지?"의 답.
 // 실패해도 작업 자체는 성공으로 둔다(알림 때문에 저장이 막히면 안 된다). env 없으면 생략.
-async function notifyChange(text, { noTag = false } = {}) {
+// silent: 소리·진동 없이 기록만 남긴다(11/29). 사진 숨김·상품 수정처럼 방금 본인이 한 일은 주문 알림을 묻지 않게 조용히.
+const QUIET = { silent: true };
+async function notifyChange(text, { noTag = false, silent = false } = {}) {
   const tg = process.env.TELEGRAM_BOT_TOKEN, tgc = process.env.TELEGRAM_CHAT_ID;
   if (!tg || !tgc) return false;
   // 복사해서 붙일 글(noTag)은 머리표를 빼야 그대로 붙여 쓸 수 있다(11/16).
@@ -55,7 +57,7 @@ async function notifyChange(text, { noTag = false } = {}) {
     const response = await fetch(`https://api.telegram.org/bot${tg}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: tgc, text: tag + text, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: tgc, text: tag + text, disable_web_page_preview: true, ...(silent ? { disable_notification: true } : {}) }),
       signal: ac.signal,
     });
     return response.ok;
@@ -296,7 +298,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({ active: false, updated_at: new Date().toISOString() }) });
       if (!r.ok) return res.status(502).json({ error: "삭제에 실패했습니다." });
       const gone = ((await r.json().catch(() => [])) || [])[0];
-      await notifyChange(`🗑 상품 내림 — ${gone?.name || body.pc} (${body.pc})\n손님 화면에서 사라집니다`);
+      await notifyChange(`🗑 상품 내림 — ${gone?.name || body.pc} (${body.pc})\n손님 화면에서 사라져요`, QUIET);
       await audit("delete", "product", body.pc, "soft_delete");
       return res.status(200).json({ ok: true });
     }
@@ -322,7 +324,7 @@ export default async function handler(req, res) {
       const r = await fetch(`${SUPABASE_URL}/rest/v1/product_overrides?pc=eq.${encodeURIComponent(body.pc)}`, {
         method: "PATCH", headers: { ...sb, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(row) });
       if (!r.ok) return res.status(502).json({ error: "수정에 실패했습니다." });
-      await notifyChange(`📦 상품 수정 — ${nm} (${body.pc})\n${won(price)} · ${CAT_LABEL[body.cat] || body.cat} · ${row.status}`);
+      await notifyChange(`📦 상품 수정 — ${nm} (${body.pc})\n${won(price)} · ${CAT_LABEL[body.cat] || body.cat} · ${row.status}`, QUIET);
       await audit("update", "product", body.pc, `status=${row.status}`);
       return res.status(200).json({ ok: true, item: (await r.json().catch(() => []))[0] });
     }
@@ -331,7 +333,7 @@ export default async function handler(req, res) {
       const r = await fetch(`${SUPABASE_URL}/rest/v1/product_overrides`, {
         method: "POST", headers: { ...sb, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(row) });
       if (r.ok) {
-        await notifyChange(`🆕 새 상품 — ${nm} (${row.pc})\n${won(price)} · ${CAT_LABEL[body.cat] || body.cat} · ${row.status}\n손님 화면에 바로 올라갑니다`);
+        await notifyChange(`🆕 새 상품 — ${nm} (${row.pc})\n${won(price)} · ${CAT_LABEL[body.cat] || body.cat} · ${row.status}\n손님 화면에 바로 올라가요`, QUIET);
         await audit("create", "product", row.pc, `status=${row.status}`);
         return res.status(200).json({ ok: true, pc: row.pc, item: (await r.json().catch(() => []))[0] });
       }
@@ -372,7 +374,7 @@ export default async function handler(req, res) {
       (isNew ? `🆕 새 옵션 — ${tnm} ${won(price)}` : `⚙️ 옵션 가격 바뀜 — ${tnm}\n${prevPrice != null && prevPrice !== price ? `${won(prevPrice)} → ${won(price)}` : `${won(price)} (금액 그대로)`}`)
       + `\n${catNames(cats)}에 표시`
       + (row.active === false ? "\n⛔ 숨김 상태" : "")
-    );
+    , QUIET);
     await audit("save", "topping", code, `active=${row.active !== false}`);
     return res.status(200).json({ ok: true, item: (await r.json().catch(() => []))[0] });
   }
@@ -398,7 +400,7 @@ export default async function handler(req, res) {
     const orderId = `AFC${ymd}-${rnd}`;
     const token = crypto.createHmac("sha256", SECRET).update(`pay:v2:${orderId}:${amount}:${label}`).digest("hex").slice(0, 32);
     const url = `${ORIGIN}/pay.html?oid=${orderId}&amt=${amount}&t=${token}&label=${encodeURIComponent(label)}`;
-    await notifyChange(`🔗 맞춤 결제 링크 발급 — ${label}\n${won(amount)}\n손님이 결제하면 새 주문으로 알려드려요`);
+    await notifyChange(`🔗 맞춤 결제 링크 발급 — ${label}\n${won(amount)}\n손님이 결제하면 새 주문으로 알려드려요`, QUIET);
     await audit("create", "paylink", orderId, `amount=${amount}`);
     return res.status(200).json({ ok: true, url, orderId, amount, label });
   }
@@ -904,7 +906,7 @@ export default async function handler(req, res) {
       if (!r.ok) { console.error("corp invoice fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "계산서 상태 변경 실패.(invoice_issued 컬럼 확인 — supabase-corp.sql 실행)" }); }
       const updated = await r.json().catch(() => []);
       if (!Array.isArray(updated) || !updated.length) return res.status(409).json({ error: "취소되었거나 환불 처리 중인 주문은 계산서 상태를 바꿀 수 없어요." });
-      await notifyChange(`🧾 계산서 ${issued ? "발행완료" : "대기"} — 주문 ${oid}`);
+      await notifyChange(`🧾 계산서 ${issued ? "발행완료" : "대기"} — 주문 ${oid}`, QUIET);
       await audit("invoice", "corp", oid, `issued=${issued}`);
       return res.status(200).json({ ok: true });
     }
@@ -924,7 +926,7 @@ export default async function handler(req, res) {
       } catch { /* 이름 못 읽어도 삭제는 진행 */ }
       const r = await fetch(`${SUPABASE_URL}/rest/v1/gallery_items?id=eq.${body.id}`, { method: "DELETE", headers: sb });
       if (!r.ok) return res.status(502).json({ error: "삭제에 실패했습니다." });
-      await notifyChange(`🗑 갤러리 사진 삭제 — ${gnm || "이름 없음"}\n되돌릴 수 없어요`);
+      await notifyChange(`🗑 갤러리 사진 삭제 — ${gnm || "이름 없음"}\n되돌릴 수 없어요`, QUIET);
       await audit("delete", "gallery", body.id);
       return res.status(200).json({ ok: true });
     }
@@ -939,7 +941,7 @@ export default async function handler(req, res) {
       // 순서(▲▼)는 알리지 않는다 — 한 번 정리할 때마다 알림이 쏟아진다. 손님에게 보이고 안 보이고만 알린다.
       if (typeof body.visible === "boolean") {
         const g = ((await r.json().catch(() => [])) || [])[0];
-        await notifyChange(`🖼 갤러리 사진 ${body.visible ? "다시 보임" : "숨김"} — ${g?.name || "이름 없음"}`);
+        await notifyChange(`🖼 갤러리 사진 ${body.visible ? "다시 보임" : "숨김"} — ${g?.name || "이름 없음"}`, QUIET);
       }
       await audit("save", "gallery", body.id, typeof body.visible === "boolean" ? `visible=${body.visible}` : "sort_changed");
       return res.status(200).json({ ok: true });
@@ -1032,7 +1034,7 @@ export default async function handler(req, res) {
       if (!r.ok) { await dropPublic(upl.url); return tableErr(r, "공개하지 못했어요."); }
       if (v.photo_url && v.photo_url !== upl.url) await dropPublic(v.photo_url);
       const g = ((await r.json().catch(() => [])) || [])[0] || {};
-      await notifyChange(`🖼 보낸 꽃 사진 공개 — ${g.title || "이름 없음"}`);
+      await notifyChange(`🖼 보낸 꽃 사진 공개 — ${g.title || "이름 없음"}`, QUIET);
       await audit("publish", "sent", body.id);
       return res.status(200).json({ ok: true, item: g });
     }
@@ -1041,7 +1043,7 @@ export default async function handler(req, res) {
       if (!v) return res.status(404).json({ error: "사진을 찾지 못했어요." });
       const r = await patchRow({ status: action === "hide" ? "hidden" : "pending" });
       if (!r.ok) return tableErr(r, "저장에 실패했어요.");
-      if (v.status === "shown") await notifyChange(`🖼 보낸 꽃 사진 내림 — ${v.title || "이름 없음"}`);
+      if (v.status === "shown") await notifyChange(`🖼 보낸 꽃 사진 내림 — ${v.title || "이름 없음"}`, QUIET);
       await audit(action, "sent", body.id);
       return res.status(200).json({ ok: true });
     }
@@ -1052,7 +1054,7 @@ export default async function handler(req, res) {
       if (!r.ok) return tableErr(r, "삭제에 실패했어요.");
       await dropRaw(SUPABASE_URL, SERVICE_KEY, v.raw_path); // sent-raw/ 만 지운다. 배송완료 사진은 그대로
       await dropPublic(v.photo_url);
-      if (v.status === "shown") await notifyChange(`🗑 보낸 꽃 사진 삭제 — ${v.title || "이름 없음"}`);
+      if (v.status === "shown") await notifyChange(`🗑 보낸 꽃 사진 삭제 — ${v.title || "이름 없음"}`, QUIET);
       await audit("delete", "sent", body.id);
       return res.status(200).json({ ok: true });
     }
@@ -1097,7 +1099,7 @@ export default async function handler(req, res) {
       }
       const r = await tgCall(token, "setWebhook", { url: want, secret_token: webhookSecret(token), allowed_updates: ["message"], max_connections: 1 });
       if (!r.ok) return res.status(502).json({ error: `텔레그램 연결에 실패했어요. ${r.description || ""}`.trim() });
-      await notifyChange("📷 이제 이 방에 꽃 사진을 올리면 관리 화면 '보낸 꽃 사진'으로 들어가요. 주문 알림에 답장으로 보내면 어느 주문 사진인지도 같이 붙어요.");
+      await notifyChange("📷 이제 이 방에 꽃 사진을 올리면 관리 화면 '보낸 꽃 사진'으로 들어가요. 주문 알림에 답장으로 보내면 어느 주문 사진인지도 같이 붙어요.", QUIET);
       await audit("tg-connect", "sent", "webhook");
       return res.status(200).json({ ok: true });
     }
@@ -1147,7 +1149,7 @@ export default async function handler(req, res) {
         return res.status(r.status === 404 ? 503 : 502).json({ error: r.status === 404 ? NO_TABLE : "저장에 실패했습니다." });
       }
       // 위치 조정은 알리지 않는다(맞출 때마다 알림이 쏟아진다). 숨김만 알린다.
-      if (body.hiddenChanged === true) await notifyChange(`🖼 사진첩 사진 ${row.hidden ? "숨김" : "다시 보임"} — ${clean(body.label, 40) || key.split("/").pop()}`);
+      if (body.hiddenChanged === true) await notifyChange(`🖼 사진첩 사진 ${row.hidden ? "숨김" : "다시 보임"} — ${clean(body.label, 40) || key.split("/").pop()}`, QUIET);
       await audit("save", "photometa", key.slice(0, 120), `fit=${row.fit} zoom=${row.zoom} hidden=${row.hidden}`);
       return res.status(200).json({ ok: true });
     }
@@ -1234,7 +1236,7 @@ export default async function handler(req, res) {
         console.error("home save fail", r.status, await r.text().catch(() => ""));
         return res.status(r.status === 404 ? 503 : 502).json({ error: r.status === 404 ? "홈 설정 칸이 아직 없어요. supabase-photo-home.sql 을 먼저 실행해야 해요." : "저장에 실패했습니다." });
       }
-      await notifyChange(`🏠 홈 화면 바뀜 — 숨긴 칸 ${hidden.length}개 · 대표 상품 ${featured.length}개${banner.on ? ` · 띠 "${banner.text}"` : ""}`);
+      await notifyChange(`🏠 홈 화면 바뀜 — 숨긴 칸 ${hidden.length}개 · 대표 상품 ${featured.length}개${banner.on ? ` · 띠 "${banner.text}"` : ""}`, QUIET);
       await audit("save", "home", "home", JSON.stringify(value).slice(0, 300));
       return res.status(200).json({ ok: true, value });
     }
@@ -1260,7 +1262,7 @@ export default async function handler(req, res) {
       });
       if (!r.ok) { console.error("review insert fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "저장에 실패했습니다." }); }
       const rows = await r.json().catch(() => []);
-      await notifyChange(`🏠 홈 사진 추가${cap ? ` — ${cap}` : ""}${cat ? ` (${CAT_LABEL[cat] || cat})` : ""}`);
+      await notifyChange(`🏠 홈 사진 추가${cap ? ` — ${cap}` : ""}${cat ? ` (${CAT_LABEL[cat] || cat})` : ""}`, QUIET);
       const added = Array.isArray(rows) ? rows[0] : rows;
       await audit("add", "review", added && added.id);
       return res.status(200).json({ ok: true, item: Array.isArray(rows) ? rows[0] : rows });
@@ -1277,7 +1279,7 @@ export default async function handler(req, res) {
         } catch { /* 이름 못 읽어도 삭제는 진행 */ }
         const r = await fetch(`${SUPABASE_URL}/rest/v1/home_reviews?id=eq.${id}`, { method: "DELETE", headers: sb });
         if (!r.ok) return res.status(502).json({ error: "삭제에 실패했습니다." });
-        await notifyChange(`🗑 홈 사진 삭제${rcap ? ` — ${rcap}` : ""}\n되돌릴 수 없어요`);
+        await notifyChange(`🗑 홈 사진 삭제${rcap ? ` — ${rcap}` : ""}\n되돌릴 수 없어요`, QUIET);
         await audit("delete", "review", id);
         return res.status(200).json({ ok: true });
       }
@@ -1291,7 +1293,7 @@ export default async function handler(req, res) {
       });
       if (!r.ok) return res.status(502).json({ error: "저장에 실패했습니다." });
       // 순서는 알리지 않는다(▲▼ 연타 = 알림 폭탄). 보임/숨김만.
-      if (typeof body.visible === "boolean") await notifyChange(`🏠 홈 사진 ${body.visible ? "다시 보임" : "숨김"}`);
+      if (typeof body.visible === "boolean") await notifyChange(`🏠 홈 사진 ${body.visible ? "다시 보임" : "숨김"}`, QUIET);
       await audit("save", "review", id, typeof body.visible === "boolean" ? `visible=${body.visible}` : "content_or_sort_changed");
       return res.status(200).json({ ok: true });
     }
@@ -1360,7 +1362,7 @@ export default async function handler(req, res) {
   await notifyChange(
     `✏️ 상품 정보 수정 — ${row.name || staticName || pc} (${pc})`
     + (bits.length ? `\n${bits.join(" · ")}` : "")
-  );
+  , QUIET);
   await audit("update", "product_override", pc, bits.join(",") || "metadata");
   return res.status(200).json({ ok: true, item: saved });
 }
