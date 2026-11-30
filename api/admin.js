@@ -24,6 +24,7 @@ import {
 import { beginOrderCancellation } from "../lib/order-coordination.mjs";
 import { AWAITING, BANK_TRANSFER, EXPIRED, MANUAL_BANK, VA_METHOD, markDeposited, readOrderRow } from "../lib/deposit-orders.mjs";
 import { compatFetch, compatFetchJson } from "../lib/schema-compat.mjs";
+import { markOrderedFromKakao, undoToken } from "../lib/kakao-sync.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 조회가 깨지지 않게(lib/schema-compat.mjs).
 // 이 파일 안의 fetch 는 전부 이걸 거친다. orders 가 아닌 요청은 그대로 통과.
@@ -46,7 +47,7 @@ export const config = { runtime: "nodejs" };
 // 실패해도 작업 자체는 성공으로 둔다(알림 때문에 저장이 막히면 안 된다). env 없으면 생략.
 // silent: 소리·진동 없이 기록만 남긴다(11/29). 사진 숨김·상품 수정처럼 방금 본인이 한 일은 주문 알림을 묻지 않게 조용히.
 const QUIET = { silent: true };
-async function notifyChange(text, { noTag = false, silent = false } = {}) {
+async function notifyChange(text, { noTag = false, silent = false, buttons = null } = {}) {
   const tg = process.env.TELEGRAM_BOT_TOKEN, tgc = process.env.TELEGRAM_CHAT_ID;
   if (!tg || !tgc) return false;
   // 복사해서 붙일 글(noTag)은 머리표를 빼야 그대로 붙여 쓸 수 있다(11/16).
@@ -57,7 +58,8 @@ async function notifyChange(text, { noTag = false, silent = false } = {}) {
     const response = await fetch(`https://api.telegram.org/bot${tg}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: tgc, text: tag + text, disable_web_page_preview: true, ...(silent ? { disable_notification: true } : {}) }),
+      body: JSON.stringify({ chat_id: tgc, text: tag + text, disable_web_page_preview: true, ...(silent ? { disable_notification: true } : {}),
+        ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) }),
       signal: ac.signal,
     });
     return response.ok;
@@ -210,13 +212,32 @@ export default async function handler(req, res) {
 
   // 카톡 주문 알림(11/14): 집맥 kakao-watch 가 플라워스토리 방에서 읽은 주문을 이 봇 방으로 넘긴다.
   // 봇 열쇠는 Vercel 밖으로 못 꺼내므로 서버가 대신 보낸다. KAKAO_ALERT_SECRET 전용, 글만, 봇 방으로만.
-  if (body.resource === "kakao" && body.action === "alert") {
+  // ordered(11/30): 발주방에 올라온 '사이트 발주 글'과 딱 하나 맞는 주문을 발주 완료로 바꾼다(lib/kakao-sync.mjs).
+  // 잘못 맞았을 때를 위해 회신에 되돌리기 버튼을 단다. 같은 비밀값, 주문 상태 new→ordered 한 가지만.
+  if (body.resource === "kakao" && (body.action === "alert" || body.action === "ordered")) {
     const KSECRET = process.env.KAKAO_ALERT_SECRET || "";
     if (!KSECRET || !safeEqual(String(req.headers.authorization || ""), `Bearer ${KSECRET}`)) {
       return res.status(401).json({ error: "unauthorized" });
     }
     const text = String(body.text || "").slice(0, 3500).trim();
     if (!text) return res.status(400).json({ error: "text 없음" });
+    if (body.action === "ordered") {
+      const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!SU || !SK) return res.status(503).json({ ok: false, reason: "db" });
+      const out = await markOrderedFromKakao({ text, supabaseUrl: SU, serviceKey: SK, fetchImpl: compatFetch })
+        .catch((e) => { console.error("kakao ordered", e && e.message); return { ok: false, reason: "db" }; });
+      if (out.ok) {
+        const o = out.order, usec = process.env.CRON_SECRET || process.env.TOSS_SECRET_KEY || "";
+        const hm = new Date(Date.now() + 9 * 3600000).toISOString().slice(11, 16);
+        await notifyChange(
+          `✅ 발주 완료 처리 — 카톡 발주방에서 확인(자동) ${hm}`
+          + `\n${o.product_label || o.product_code || "주문"}${o.recipient_name ? ` · 받는분 ${o.recipient_name}` : ""}`
+          + `\n${o.order_id}`,
+          { buttons: usec ? [[{ text: "↩️ 잘못됐으면 되돌리기", url: `${ORIGIN}/api/order-confirm?id=${encodeURIComponent(o.order_id)}&mode=undo&t=${undoToken(usec, o.order_id)}` }]] : null }
+        );
+      }
+      return res.status(200).json({ ok: out.ok, reason: out.reason || null, matched: out.matched || 0, orderId: out.ok ? out.order.order_id : null });
+    }
     const sent = await notifyChange(text, { noTag: body.paste === true });
     return res.status(sent ? 200 : 502).json({ ok: sent });
   }
