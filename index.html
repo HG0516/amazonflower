@@ -568,6 +568,14 @@
   /* 리본 미리보기(10/20 형구 '리본 좌우 더 자세히'): 실제로 달리는 두 줄을 세로로 그려 왼쪽·오른쪽이 헷갈리지 않게 */
   .rb-prev { margin: 12px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fbfaf7; }
   /* 세로 리본 그림은 380을 차지해서 가로 띠 두 줄로 줄였다(11/1). 글자·색·긴 글자 안내는 그대로. */
+  .rb-photo { position: relative; border-radius: 8px; overflow: hidden; background: var(--line); line-height: 0; }
+  .rb-photo img { display: block; width: 100%; height: auto; }
+  .rb-lay { position: absolute; inset: 0; pointer-events: none; }
+  /* 리본 글씨는 꽃집에서 가장 흔한 궁서체. 없는 기기는 이미 불러온 나눔명조로 */
+  .rb-lay i { position: absolute; font-style: normal; font-family: "Gungsuh", "GungSeo", "궁서", "궁서체", "Nanum Myeongjo", serif; font-weight: 700; color: #1b1a17; line-height: 1; white-space: nowrap; }
+  .rb-lay.empty i { opacity: .3; }
+  .rb-side { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--ink-soft); }
+  .rb-disc { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
   .rb-strips { display: flex; flex-direction: column; gap: 6px; }
   .rb-strip { min-height: 44px; padding: 6px 10px; border-radius: 3px; display: flex; align-items: center; gap: 10px; }
   .rb-strip small { flex: 0 0 auto; font-size: 11px; font-weight: 700; opacity: .7; }
@@ -1201,15 +1209,15 @@
       <div class="tone-tabs" id="toneTabs"></div>
       <div class="ribbon-opts" id="ribbonOpts"></div>
       <div class="rb-prev" id="rbPrev" aria-live="polite">
-        <div class="rb-strips" aria-hidden="true">
-          <div class="rb-strip" id="rbStripL"><small>왼쪽</small><span id="rbTextL"></span></div>
-          <div class="rb-strip" id="rbStripR"><small>오른쪽</small><span id="rbTextR"></span></div>
-        </div>
+        <!-- 리본 미리보기(11/30 형구 '실제 인쇄처럼'): 리본 비운 화환 사진 위에 한 글자씩 얹는다 -->
+        <div class="rb-photo" id="rbPhoto" aria-hidden="true"><img id="rbImg" alt="" src="/photos/ribbon/funeral.jpg" width="900" height="810" decoding="async"><div class="rb-lay" id="rbLay"></div></div>
+        <div class="rb-side" aria-hidden="true"><span>왼쪽 리본: 보내는 분</span><span>오른쪽 리본: 문구</span></div>
+        <div class="rb-disc">이해를 돕는 미리보기예요. 실제 글씨체와 글자 위치는 조금 다를 수 있어요.</div>
         <div class="rb-note" id="rbNote"></div>
       </div>
       <!-- 고른 문구가 기본으로 들어가 있어서 안 펼쳐도 주문된다. 고치고 싶은 손님만 연다(11/1). -->
       <details class="af-fold" id="ribbonFold"><summary>리본 글자 고치기·문구 찾기</summary><div class="af-fold-in">
-      <label class="fl" style="margin-top:0;">리본 왼쪽: 보내는 분 <span class="fl-sub">비워 두면 위 성함이 들어가요</span></label>
+      <label class="fl" style="margin-top:0;">리본 왼쪽: 보내는 분 <span class="fl-sub">비워 두면 위 성함이 들어가요. 두 줄로 나누려면 / 를 넣어요</span></label>
       <input type="text" id="ribbonLeft" placeholder="예) 홍길동 · (주)KCC 대표이사 정몽진 · ○○부 임직원 일동" />
       <div class="rb-ends" id="rbEnds" aria-label="왼쪽 리본 끝말, 누르면 붙어요"></div>
       <label class="fl" for="ribbonRight">리본 오른쪽: 문구 <span class="fl-sub">고른 문구를 고쳐 쓸 수 있어요</span></label>
@@ -3202,30 +3210,60 @@ function afRibbonEnd(w){
   el.value=(v?v+" ":"")+w; el.dataset.touched="1"; order.ribbonLeft=el.value;
   afRibbonPreview();
 }
+// 리본 자리(사진 폭 600 기준으로 잰 리본 가운데 선): [위 끝, 아래 끝, 리본 폭]
+var AF_RB_PIC={
+  fun:{src:"/photos/ribbon/funeral.jpg", L:[[240,122],[155,462],32], R:[[364,122],[455,462],30]},
+  joy:{src:"/photos/ribbon/congrats.jpg", L:[[245,114],[172,488],32], R:[[352,114],[430,500],32]}
+};
+// 실제 리본 인쇄처럼: 글자 하나하나를 리본 위 줄에 같은 간격으로 놓고 글자 수에 맞춰 크기를 정한다.
+// 두 줄이면 리본 폭을 반씩 나눠 쓰고 오른쪽 줄이 먼저다. 띄어쓰기는 반 칸.
+function afRbDraw(lay,def,lines,s){
+  var x1=def[0][0],y1=def[0][1],dx=def[1][0]-x1,dy=def[1][1]-y1,bw=def[2];
+  var len=Math.hypot(dx,dy),rad=-Math.atan2(dx,dy),ang=(rad*180/Math.PI).toFixed(1),ux=Math.cos(rad),uy=Math.sin(rad);
+  var two=lines.length===2, off=two?[bw*.23,-bw*.23]:[0], html="";
+  lines.forEach(function(ln,li){
+    var chars=Array.from(ln.replace(/\s+/g," ")), slots=0;
+    chars.forEach(function(c){ slots+=c===" "?.5:1; }); slots=slots||1;
+    var fs=(Math.min(bw*(two?.46:.9),len/slots*.92)*s).toFixed(1), pos=0;
+    chars.forEach(function(c){
+      var w=c===" "?.5:1,t=(pos+w/2)/slots; pos+=w; if(c===" ") return;
+      var x=((x1+dx*t+ux*off[li])*s).toFixed(1), y=((y1+dy*t+uy*off[li])*s).toFixed(1);
+      html+='<i style="left:'+x+'px;top:'+y+'px;font-size:'+fs+'px;transform:translate(-50%,-50%) rotate('+ang+'deg)">'+escapeHtml(c)+'</i>';
+    });
+  });
+  return html;
+}
 function afRibbonPreview(){
   var box=document.getElementById("rbPrev"); if(!box) return;
   var L=((document.getElementById("ribbonLeft")||{}).value||order.senderName||"").trim();
   var R=((document.getElementById("ribbonRight")||{}).value||"").trim();
   var fun=order.type==="funeral"||order.category==="condolence";
-  ["rbStripL","rbStripR"].forEach(function(id){ var e=document.getElementById(id); if(e) e.className="rb-strip "+(fun?"fun":"joy"); });
   // 한자 문구는 괄호 속 한글 읽기를 빼고 그린다(리본엔 한자만 들어간다)
-  var Rp=R.replace(/\s*\([가-힣\s]+\)/g,"");
-  var tl=document.getElementById("rbTextL"), tr=document.getElementById("rbTextR");
-  // 리본엔 (주)가 ㈜ 한 글자로 들어간다. 글자가 많으면 실제처럼 작아진다(세로 330px 안에 한 줄).
+  var Rp=R.replace(/\s*\([가-힣\s]+\)/g,"").trim();
+  // 리본엔 (주)가 ㈜ 한 글자로 들어간다. / 로 나누면 왼쪽 리본이 두 줄이 된다.
   var Lp=L.replace(/\(주\)/g,"㈜").replace(/\(유\)/g,"㈲");
-  tl.textContent=Lp||"보내는 분"; tr.textContent=Rp||"문구";
-  [tl,tr].forEach(function(el){ var t=el.textContent, n=t.replace(/\s/g,"").length+(t.match(/\s/g)||[]).length*0.5; el.style.fontSize=Math.max(10,Math.min(17,Math.floor(300/Math.max(1,n))))+"px"; });
-  tl.style.opacity=L?"":".35"; tr.style.opacity=Rp?"":".35";
-  var lenL=Lp.replace(/\s/g,"").length, lenR=Rp.replace(/\s/g,"").length;
+  var Ls=Lp.split("/").map(function(t){ return t.trim(); }).filter(Boolean).slice(0,2);
+  var pic=AF_RB_PIC[fun?"fun":"joy"], img=document.getElementById("rbImg"), lay=document.getElementById("rbLay");
+  if(img && img.getAttribute("src")!==pic.src) img.setAttribute("src",pic.src);
+  if(lay && img){
+    var s=(img.clientWidth||0)/600;
+    if(s>0){
+      lay.innerHTML='<div class="rb-lay'+(Ls.length?'':' empty')+'" style="inset:0">'+afRbDraw(null,pic.L,Ls.length?Ls:["보내는 분"],s)+'</div>'
+                   +'<div class="rb-lay'+(Rp?'':' empty')+'" style="inset:0">'+afRbDraw(null,pic.R,[Rp||"문구"],s)+'</div>';
+    }
+  }
+  var lenL=Math.max.apply(null,(Ls.length?Ls:[""]).map(function(t){ return t.replace(/\s/g,"").length; })), lenR=Rp.replace(/\s/g,"").length;
   var ends=document.getElementById("rbEnds");
   if(ends && !ends.childElementCount) ends.innerHTML=AF_RB_ENDS.map(function(e){ return '<button type="button" onclick="afRibbonEnd(\''+e+'\')">+ '+e+'</button>'; }).join("");
   var tip=fun
     ? "근조 리본은 <b>흰 바탕에 검은 글씨</b>예요."
-    : "축하 리본은 <b>붉은 바탕</b>이에요.";
-  if(lenL>16||lenR>16) tip+='<br><span class="rb-long">글자가 '+Math.max(lenL,lenR)+'자라 작게 들어가요. 회사명은 줄여 쓰면 더 잘 보여요.</span>';
+    : "축하 리본은 <b>분홍 바탕에 검은 글씨</b>예요.";
+  if(lenL>16||lenR>16) tip+='<br><span class="rb-long">한 줄이 '+Math.max(lenL,lenR)+'자라 작게 들어가요. / 로 두 줄로 나누거나 줄여 쓰면 더 잘 보여요.</span>';
   document.getElementById("rbNote").innerHTML=tip;
 }
 document.addEventListener("input",function(e){ if(e.target && /^(ribbonLeft|ribbonRight|senderName)$/.test(e.target.id)) afRibbonPreview(); });
+// 사진 크기가 정해지거나 바뀔 때(단계가 처음 열릴 때 포함) 글자 자리를 다시 잡는다
+(function(){ var ph=document.getElementById("rbPhoto"), im=document.getElementById("rbImg"); if(!ph||!im) return; im.addEventListener("load",afRibbonPreview); if(window.ResizeObserver) new ResizeObserver(function(){ afRibbonPreview(); }).observe(ph); })();
 function pickRibbon(el,txt){
   // 준비된 목록과 AI 제안 목록 어느 쪽에서 골라도 선택 표시는 하나만 남는다
   document.querySelectorAll("#ribbonOpts .ribbon-opt, #ribbonSug .ribbon-opt").forEach(o=>o.classList.remove("on"));
