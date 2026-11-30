@@ -34,6 +34,8 @@ test("이름만 같고 연락처가 다르면 같은 주문이 아니다", () =>
   assert.equal(sameOrder(p, order({ recipient_phone: "010-9999-0000" })), false);
   assert.equal(sameOrder(p, order({ recipient_phone: "", ribbon_text: "다른 문구", ribbon_sender: "다른 분" })), false);
   assert.equal(sameOrder(p, order({ recipient_phone: "" })), true, "연락처가 없으면 리본으로");
+  assert.equal(sameOrder(p, order({ ribbon_sender: "다른 회사 대표" })), false, "받는 분·연락처가 같아도 보내는 분이 다르면 다른 화환");
+  assert.equal(sameOrder(p, order({ recipient_phone: "", ribbon_text: "", ribbon_sender: "" })), false, "이름 말고 맞춰 볼 칸이 없으면 안 맞춘다");
   assert.equal(sameOrder(p, order({ recipient_phone: "", ribbon_text: "", ribbon_sender: "", ribbon: "○○무형유산 조○안 / 축 100주년기념음악회" })), true, "옛 리본 칸");
 });
 
