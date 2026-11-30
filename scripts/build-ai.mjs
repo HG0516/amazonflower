@@ -130,6 +130,13 @@ ${extra}
 </head>`;
 }
 
+// 페이지 그림(11/30, 제미나이로 뽑은 photos/pages/*.jpg). 처음엔 만든 파일에 손으로 넣었는데, 다시 만들면 지워져서 여기로 옮겼다.
+const pagePic = (src, alt) => `<figure class="pg-pic" style="margin:14px 0 6px;"><img src="${src}" alt="${alt}" width="1080" height="810" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;border-radius:12px"></figure>`;
+const PAGE_PIC = {
+  faq: pagePic("/photos/pages/florist-bench.jpg", "꽃 작업대에서 꽃을 다듬는 손"),
+  condolence: pagePic("/photos/pages/funeral-hall-door.jpg", "장례식장 빈소 앞에 놓인 근조화환"),
+  celebration: pagePic("/photos/pages/opening-wreath-shop.jpg", "새로 연 가게 앞에 놓인 개업 축하화환"),
+};
 const topBar = `<div class="top"><a href="/">꽃안부</a><a href="tel:1577-2286">전화 1577-2286</a></div>`;
 const bizLine = `${SHOP.name} · ${SHOP.company} · 대표 ${SHOP.owner} · 사업자등록번호 ${SHOP.bizNo} · 통신판매업 ${SHOP.mailOrderNo} · ${SHOP.addr} · ${SHOP.tel} · ${SHOP.email}`;
 const footHtml = (more) => `<p class="foot">${more}<br>${esc(bizLine)}</p>`;
@@ -193,6 +200,7 @@ export function faqHtml() {
 ${topBar}
 <h1>자주 묻는 것</h1>
 <p class="lead">더 궁금한 건 1577-2286으로 전화 주세요.</p>
+${PAGE_PIC.faq}
 <div class="qa">${FAQ.map(([q, a]) => `<h2>${esc(q)}</h2><p>${link(a)}</p>`).join("\n")}</div>
 <a class="go" href="/prices">전체 상품 가격 보기</a>
 ${footHtml(`<a href="/">처음으로</a> · <a href="/about">꽃안부 소개</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/funeral/">전국 장례식장 근조화환</a> · <a href="/terms.html">이용약관</a>`)}
@@ -337,7 +345,7 @@ export function ribbonHtml(pg) {
 ${topBar}
 <h1>${esc(pg.h1)}</h1>
 <p class="lead">${esc(pg.lead)}</p>
-${groups.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
+${PAGE_PIC[pg.slug] ? PAGE_PIC[pg.slug] + "\n" : ""}${groups.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
 <h2>보내는 분 이름은 이렇게 적어요</h2>
 <ul class="nm">${pg.names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
 <a class="go" href="${esc(pg.cta[1])}">${esc(pg.cta[0])}${from ? ` · ${won(from[0])}부터` : ""}</a>
