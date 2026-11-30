@@ -274,6 +274,10 @@
       "destination": "/faq.html"
     },
     {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
       "source": "/dday",
       "destination": "/dday.html"
     },

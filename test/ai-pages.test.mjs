@@ -78,3 +78,18 @@ test("리본 문구 페이지: 주문서에 있는 문구만, 올린 파일이 �
     assert.equal(fs.readFileSync(new URL(`../ribbon/${pg.slug}.html`, import.meta.url), "utf8"), ribbonHtml(pg));
   }
 });
+
+import { aboutHtml, shopLd, SHOP } from "../scripts/build-ai.mjs";
+test("가게 소개: 홈과 같은 가게 데이터, 사업자 정보, 올린 파일이 최신", () => {
+  const html = aboutHtml();
+  assert.equal(fs.readFileSync(new URL("../about.html", import.meta.url), "utf8"), html);
+  const page = lds(html).find((o) => o["@type"] === "AboutPage");
+  assert.equal(page.mainEntity["@id"], "https://floweranbu.co.kr/#shop");
+  for (const s of [SHOP.company, SHOP.owner, SHOP.bizNo, SHOP.mailOrderNo, SHOP.addr, SHOP.tel]) assert.ok(html.includes(s), s);
+  const home = lds(fs.readFileSync(new URL("../index.html", import.meta.url), "utf8")).flatMap((o) => o["@graph"] || [o]).find((o) => o["@type"] === "Florist");
+  const mine = shopLd();
+  for (const k of ["name", "telephone", "taxID", "foundingDate", "priceRange"]) assert.equal(mine[k], home[k], k);
+  assert.deepEqual(mine.sameAs, home.sameAs);
+  assert.ok(fs.readFileSync(new URL("../sitemap.xml", import.meta.url), "utf8").includes("/about<"));
+  assert.ok(llmsTxt().includes("/about"));
+});

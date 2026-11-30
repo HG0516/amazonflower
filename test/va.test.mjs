@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = fs.readFileSync(path.join(ROOT, "va.js"), "utf8");
 
-function load(search = "", store = {}) {
+function load(search = "", store = {}, referrer = "") {
   const appended = [];
   const localStorage = {
     getItem: (k) => (k in store ? store[k] : null),
@@ -21,7 +21,7 @@ function load(search = "", store = {}) {
   const ctx = {
     window, localStorage, URL, URLSearchParams,
     location: { search },
-    document: { createElement: () => ({}), head: { appendChild: (el) => appended.push(el) } },
+    document: { referrer, createElement: () => ({}), head: { appendChild: (el) => appended.push(el) } },
   };
   vm.runInNewContext(SRC, ctx);
   const hook = window.vaq.find((a) => a[0] === "beforeSend")[1];
@@ -86,4 +86,16 @@ test("손님 화면과 장례식장 페이지엔 붙고, 뺄 화면엔 없다", 
   const missing = funeral.filter((f) => !has(path.join("funeral", f)));
   assert.deepEqual(missing, []);
   assert.match(fs.readFileSync(path.join(ROOT, "scripts/build-funeral-pages.mjs"), "utf8"), /src="\/va\.js/);
+});
+
+test("유입 꼬리표를 보관한다: 주소의 utm, 없으면 AI 답변 화면에서 온 것만", () => {
+  const a = load("?utm_source=chatgpt.com").store;
+  assert.equal(JSON.parse(a.af_utm).s, "chatgpt.com");
+  const b = load("", {}, "https://www.perplexity.ai/search/abc").store;
+  assert.deepEqual([JSON.parse(b.af_utm).s, JSON.parse(b.af_utm).m], ["ai", "www.perplexity.ai"]);
+  const c = load("?utm_source=insta", {}, "https://claude.ai/chat/1").store;
+  assert.equal(JSON.parse(c.af_utm).s, "insta");
+  assert.equal(load("", {}, "https://search.naver.com/search.naver?query=x").store.af_utm, undefined);
+  assert.equal(load("", {}, "https://notchatgpt.com/").store.af_utm, undefined);
+  assert.equal(load().store.af_utm, undefined);
 });

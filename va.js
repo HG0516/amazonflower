@@ -35,6 +35,23 @@
     if (m) { if (m[1] === "0") localStorage.setItem(OFF, "1"); else localStorage.removeItem(OFF); }
   } catch (e) {}
 
+  // 유입 꼬리표를 30일 보관한다(footer.js 와 같은 칸 af_utm → 결제 때 주문에 실린다).
+  // 안내·가격표·장례식장 페이지에는 footer.js 가 없어서, 거기로 먼저 들어온 손님의 주문이 '직접'으로 잡혔다(11/30).
+  // AI 답변 화면에서 넘어왔는데 꼬리표가 없으면 utm_source=ai, utm_medium=온 곳 으로 남긴다. 챗GPT 는 utm_source=chatgpt.com 을 스스로 붙인다.
+  var AI_HOST = /(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com|wrtn\.ai)$/;
+  try {
+    var sp = new URLSearchParams(location.search);
+    var us = sp.get("utm_source"), um = sp.get("utm_medium") || "";
+    if (!us) {
+      var rh = "";
+      try { rh = new URL(document.referrer).hostname; } catch (e) {}
+      if (AI_HOST.test(rh)) { us = "ai"; um = rh; }
+    }
+    if (us) {
+      localStorage.setItem("af_utm", JSON.stringify({ s: us.slice(0, 64), m: um.slice(0, 64), c: (sp.get("utm_campaign") || "").slice(0, 64), t: Date.now() }));
+    }
+  } catch (e) {}
+
   function off() {
     try { return !!localStorage.getItem(OFF); } catch (e) { return false; }
   }

@@ -4,6 +4,7 @@
 //   faq.html      자주 묻는 것 (/faq). FAQPage 데이터 포함.
 //   llms.txt      AI 가 먼저 읽는 안내 한 장. 주문 링크 만드는 법까지.
 //   llms-full.txt 위 내용 + 전 상품 + 자주 묻는 것 + 추가 배송비 지역.
+//   about.html    가게 소개 (/about). "꽃안부가 어떤 곳이냐"는 질문에 AI 가 읽어 갈 사실 한 장(11/30).
 //   ribbon/*.html 리본 문구 모음(근조·결혼·개업 승진 생신). 문구는 주문서(index.html 의 RIBBON)와 같은 것(10/27).
 //
 // 가격·이름은 products.mjs, 추가 배송비는 regions.js 에서 읽는다. 손으로 고치지 말고 다시 돌릴 것.
@@ -39,7 +40,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replac
 export const SHOP = {
   name: "꽃안부", company: "주식회사 아마존", owner: "권점숙", bizNo: "234-86-00344",
   mailOrderNo: "제2026-경기시흥-1357호", addr: "경기 시흥시 신천3길 23, 103호", tel: "1577-2286", email: "amazonflower@naver.com",
-  insta: "https://instagram.com/floweranbu_", kakao: "https://pf.kakao.com/_AXXBX",
+  insta: "https://instagram.com/floweranbu_", kakao: "https://pf.kakao.com/_AXXBX", blog: "https://blog.naver.com/floweranbu",
 };
 const SHOP_ID = BASE + "/#shop";
 
@@ -192,7 +193,81 @@ ${topBar}
 <p class="lead">더 궁금한 건 1577-2286으로 전화 주세요.</p>
 <div class="qa">${FAQ.map(([q, a]) => `<h2>${esc(q)}</h2><p>${link(a)}</p>`).join("\n")}</div>
 <a class="go" href="/prices">전체 상품 가격 보기</a>
-${footHtml(`<a href="/">처음으로</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/funeral/">전국 장례식장 근조화환</a> · <a href="/terms.html">이용약관</a>`)}
+${footHtml(`<a href="/">처음으로</a> · <a href="/about">꽃안부 소개</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/funeral/">전국 장례식장 근조화환</a> · <a href="/terms.html">이용약관</a>`)}
+</div></body></html>
+`;
+}
+
+// ── 가게 소개 ──
+// 홈의 가게 데이터(index.html Florist)와 같은 값. AI 가 "꽃안부 어떤 곳이야?"에 답할 때 여기서 사실을 가져간다.
+const funeralCount = (() => { try { return fs.readdirSync(path.join(ROOT, "funeral")).filter((f) => f.endsWith(".html") && f !== "index.html").length; } catch { return 0; } })();
+export function shopLd() {
+  const all = onSale.map((p) => p.price);
+  return {
+    "@type": "Florist", "@id": SHOP_ID, name: SHOP.name, alternateName: ["아마존플라워", SHOP.company], legalName: SHOP.company,
+    description: "경기 시흥에서 1993년부터 같은 사장님이 운영하는 꽃집이에요. 근조화환, 축하화환, 꽃다발, 꽃바구니, 난, 관엽식물을 전국 당일 배송해요.",
+    foundingDate: "1993", founder: { "@type": "Person", name: SHOP.owner },
+    url: BASE + "/", image: BASE + "/og_preview.png", logo: BASE + "/icons/icon-512.png",
+    telephone: "+82-1577-2286", email: SHOP.email, taxID: SHOP.bizNo,
+    address: { "@type": "PostalAddress", streetAddress: "신천3길 23, 103호", addressLocality: "시흥시", addressRegion: "경기도", addressCountry: "KR" },
+    areaServed: { "@type": "Country", name: "대한민국" },
+    priceRange: all.length ? `₩${Math.min(...all).toLocaleString("ko-KR")}~₩${Math.max(...all).toLocaleString("ko-KR")}` : undefined,
+    paymentAccepted: "신용카드, 네이버페이, 카카오페이, 토스페이", currenciesAccepted: "KRW",
+    sameAs: [SHOP.insta, SHOP.kakao, SHOP.blog],
+    hasOfferCatalog: { "@type": "OfferCatalog", name: "꽃안부 전체 상품", url: BASE + "/prices" },
+  };
+}
+const ABOUT_STEPS = [
+  "상품을 고르고 받는 곳을 적어요. 부고장이나 청첩장 링크를 넣으면 주문서가 채워져요.",
+  "카드나 간편결제로 결제해요. 회원가입은 필요 없어요.",
+  "평일 18시, 주말 16시까지 주문하면 오늘 도착해요.",
+  "도착하면 사진을 문자로 보내 드려요.",
+];
+export function aboutHtml() {
+  const url = BASE + "/about";
+  const title = "꽃안부 소개 | 1993년부터 시흥 꽃집, 전국 당일 배송";
+  const desc = `꽃안부는 경기 시흥에서 1993년부터 같은 사장님이 운영하는 꽃집이에요. 근조화환과 축하화환 ${won(wreathFrom)}부터, 전국 당일 배송. 상호, 주소, 전화, 주문 방법을 적었어요.`;
+  const page = { "@context": "https://schema.org", "@type": "AboutPage", url, name: "꽃안부 소개", inLanguage: "ko", mainEntity: shopLd() };
+  const crumb = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+    { "@type": "ListItem", position: 1, name: "꽃안부", item: BASE + "/" },
+    { "@type": "ListItem", position: 2, name: "꽃안부 소개", item: url } ] };
+  const cats = CATS.map(([c, label, d]) => { const r = range(c); return r ? `<li><a href="/prices#${c}">${esc(label)}</a> ${won(r[0])}부터 ${byCat(c).length}가지. ${esc(d)}</li>` : ""; }).join("");
+  return head(title, desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>ol.st,ul.st{margin:8px 0 0;padding-left:20px}ol.st li,ul.st li{padding:4px 0}</style>`) + `
+<body><div class="w">
+${topBar}
+<h1>꽃안부 소개</h1>
+<p class="lead">경기 시흥에서 1993년부터 같은 사장님이 운영하는 꽃집이에요. 근조화환, 축하화환, 꽃다발, 꽃바구니, 난, 관엽식물을 전국에 당일 배송해요.</p>
+<div class="box"><dl class="kv">
+<dt>상호</dt><dd>${esc(SHOP.name)} (${esc(SHOP.company)})</dd>
+<dt>대표</dt><dd>${esc(SHOP.owner)}</dd>
+<dt>시작</dt><dd>1993년</dd>
+<dt>주소</dt><dd>${esc(SHOP.addr)}</dd>
+<dt>전화</dt><dd><a class="nw" href="tel:15772286">${esc(SHOP.tel)}</a></dd>
+<dt>이메일</dt><dd>${esc(SHOP.email)}</dd>
+<dt>사업자</dt><dd>${esc(SHOP.bizNo)}</dd>
+<dt>통신판매</dt><dd>${esc(SHOP.mailOrderNo)}</dd>
+</dl></div>
+<h2>주문하면 이렇게 진행돼요</h2>
+<ol class="st">${ABOUT_STEPS.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+<h2>파는 꽃과 가격</h2>
+<p class="cd">모든 가격에 기본 배송비가 들어 있어요. 49,000원 화환만 거리가 먼 일부 지역으로 보낼 때 1만~3만 원이 더해져요.</p>
+<ul class="st">${cats}</ul>
+<h2>회사 이름으로 보낼 때</h2>
+<p class="cd">계산서를 발행해 드려요. 자주 보내는 회사는 후불과 월 정산 거래처로 등록할 수 있어요. <a href="/corp.html">기업 주문 안내</a></p>
+<h2>무료로 쓰는 것</h2>
+<ul class="st">
+<li><a href="/bugo">모바일 부고장</a>과 <a href="/wedding-card">모바일 청첩장</a>. 회원가입과 광고가 없어요.</li>
+<li><a href="/ribbon/">리본 문구 모음</a>과 <a href="/msg">부고·축하 문자 만들기</a></li>
+<li><a href="/funeral/">전국 장례식장 ${funeralCount.toLocaleString("ko-KR")}곳 안내</a></li>
+</ul>
+<h2>꽃안부 소식</h2>
+<ul class="st">
+<li><a href="${esc(SHOP.insta)}" rel="me">인스타그램</a></li>
+<li><a href="${esc(SHOP.kakao)}" rel="me">카카오톡 채널</a></li>
+<li><a href="${esc(SHOP.blog)}" rel="me">네이버 블로그</a></li>
+</ul>
+<a class="go" href="/prices">전체 상품 가격 보기</a>
+${footHtml(`<a href="/">처음으로</a> · <a href="/faq">자주 묻는 것</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/terms.html">이용약관</a>`)}
 </div></body></html>
 `;
 }
@@ -217,7 +292,7 @@ export const RIBBON_PAGES = [
     desc: "결혼식 축하화환 리본 문구를 한자, 한글, 회사·거래처로 나눠 모았어요. 신랑 쪽은 축 결혼, 신부 쪽은 축 화혼을 써요.",
     lead: "축하화환에도 리본이 두 줄 달려요. 한 줄에는 축하 문구를, 다른 한 줄에는 보내는 분 이름을 적어요. 신랑 쪽에 보내면 祝 結婚(축 결혼), 신부 쪽에 보내면 祝 華婚(축 화혼)을 많이 써요. 꽃안부 주문서는 고른 쪽에 맞춰 바꿔 드려요.",
     groups: () => [
-      ["한자 문구", pickSit(RIBBON.wedding.hanja, /結婚|華婚/)],
+      ["한자 문구", pick(RIBBON.wedding.hanja, /結婚|華婚/)],
       ["한글 문구", RIBBON.wedding.hangul],
       ["회사·거래처 이름으로 보낼 때", uniq([...pick(RIBBON.wedding.work, /結婚|축하|출발/)])],
     ],
@@ -350,7 +425,8 @@ export function llmsTxt() {
 - 법인: 계산서 발행, 후불·월 정산 거래처 등록 가능
 - 취소: 배송 시작 전이면 전액 환불
 - 무료 모바일 부고장·청첩장: 회원가입과 광고 없음, 보낸 뒤에도 고칠 수 있음. 부고장·청첩장 링크나 캡처를 넣으면 주문서가 채워짐
-- 상호: ${SHOP.company} (사업자등록번호 ${SHOP.bizNo}), ${SHOP.addr}, 이메일 ${SHOP.email}
+- 상호: ${SHOP.company} (사업자등록번호 ${SHOP.bizNo}, 통신판매업 ${SHOP.mailOrderNo}), 대표 ${SHOP.owner}, ${SHOP.addr}, 이메일 ${SHOP.email}
+- 가게 소개: ${BASE}/about · 인스타그램 ${SHOP.insta} · 카카오톡 채널 ${SHOP.kakao} · 네이버 블로그 ${SHOP.blog}
 
 ## 가격
 ${CATS.map(rangeLine).filter(Boolean).join("\n")}
@@ -361,6 +437,7 @@ ${ORDER_LINKS}
 ${SITUATION_TXT}
 
 ## 페이지
+- [꽃안부 소개](${BASE}/about): 상호, 대표, 주소, 전화, 주문이 진행되는 순서
 - [전체 상품 가격](${BASE}/prices): ${onSale.length}가지 상품의 이름, 가격, 주문 링크
 - [자주 묻는 것](${BASE}/faq): 마감, 배송비, 빈소 호실, 리본, 계산서, 환불
 - [기념일·디데이 계산기](${BASE}/dday): 100일·1주년·결혼기념일 n주년(은혼식·금혼식)·음력 생일을 양력으로, 그날 알림 받기
@@ -404,7 +481,7 @@ ${Object.keys(fee).sort((a, b) => a - b).map((amt) => `- ${won(+amt)}: ${fee[amt
 }
 
 export function buildAi() {
-  const out = { "prices.html": pricesHtml(), "faq.html": faqHtml(), "llms.txt": llmsTxt(), "llms-full.txt": llmsFullTxt(),
+  const out = { "prices.html": pricesHtml(), "faq.html": faqHtml(), "about.html": aboutHtml(), "llms.txt": llmsTxt(), "llms-full.txt": llmsFullTxt(),
     "ribbon/index.html": ribbonIndexHtml() };
   for (const pg of RIBBON_PAGES) out[`ribbon/${pg.slug}.html`] = ribbonHtml(pg);
   fs.mkdirSync(path.join(ROOT, "ribbon"), { recursive: true });
