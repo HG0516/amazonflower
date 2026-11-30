@@ -270,6 +270,10 @@
       "destination": "/guide/:name.html"
     },
     {
+      "source": "/words/:name",
+      "destination": "/words/:name.html"
+    },
+    {
       "source": "/faq",
       "destination": "/faq.html"
     },

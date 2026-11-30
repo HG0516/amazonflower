@@ -5,6 +5,7 @@
 //   llms.txt      AI 가 먼저 읽는 안내 한 장. 주문 링크 만드는 법까지.
 //   llms-full.txt 위 내용 + 전 상품 + 자주 묻는 것 + 추가 배송비 지역.
 //   about.html    가게 소개 (/about). "꽃안부가 어떤 곳이냐"는 질문에 AI 가 읽어 갈 사실 한 장(11/30).
+//   words/*.html  글귀 모음(/words/). 조의·축하 문자, 청첩장·부고장 인사말. msg.html·card-msgs.js 의 글 그대로(11/30).
 //   ribbon/*.html 리본 문구 모음(근조·결혼·개업 승진 생신). 문구는 주문서(index.html 의 RIBBON)와 같은 것(10/27).
 //
 // 가격·이름은 products.mjs, 추가 배송비는 regions.js 에서 읽는다. 손으로 고치지 말고 다시 돌릴 것.
@@ -337,7 +338,7 @@ ${groups.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) =
 <h2>보내는 분 이름은 이렇게 적어요</h2>
 <ul class="nm">${pg.names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
 <a class="go" href="${esc(pg.cta[1])}">${esc(pg.cta[0])}${from ? ` · ${won(from[0])}부터` : ""}</a>
-${footHtml(`${others} · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a>`)}
+${footHtml(`${others} · <a href="/words/">글귀 모음</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a>`)}
 </div>${COPY_JS}</body></html>
 `;
 }
@@ -351,6 +352,117 @@ ${topBar}
 <p class="lead">꽃안부 주문서에서 고를 수 있는 문구를 자리별로 모았어요. 마음에 드는 문구를 눌러 복사할 수 있어요.</p>
 <div class="jump" style="margin-top:18px">${RIBBON_PAGES.map((x) => `<a href="/ribbon/${x.slug}">${esc(x.h1)}</a>`).join("")}</div>
 ${footHtml(`<a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a> · <a href="/funeral/">전국 장례식장 근조화환</a>`)}
+</div></body></html>
+`;
+}
+
+// ── 글귀 모음(/words/) ──
+// 조의·축하 문자와 청첩장·부고장 인사말은 만들기 화면(msg.html, card-make.html) 안에만 있어서 검색과 AI 로봇(JS 미실행)이 못 읽었다(11/30 형구 "글귀 같은 것들 채울 것").
+// 글은 새로 짓지 않고 msg.html 의 COND·EV 와 card-msgs.js 를 그대로 읽는다. 문구를 고치려면 그 두 파일에서 고치고 다시 돌릴 것.
+const MSG_SRC = fs.readFileSync(path.join(ROOT, "msg.html"), "utf8");
+const msgVar = (name) => { const m = MSG_SRC.match(new RegExp(`var ${name} = (\\{[\\s\\S]*?\\n  \\});`)); if (!m) throw new Error(`msg.html 에서 ${name} 을 못 찾았어요`); return vm.runInNewContext("(" + m[1] + ")"); };
+const msgChips = (id) => { const m = MSG_SRC.match(new RegExp(`id="${id}">([\\s\\S]*?)</div>`)); if (!m) throw new Error(`msg.html 에서 ${id} 를 못 찾았어요`);
+  return [...m[1].matchAll(/data-v="([^"]+)">([^<]+)</g)].map((x) => [x[1], x[2].replace(/&amp;/g, "&")]); };
+export const WORDS_SRC = (() => {
+  const w = {}; vm.runInNewContext(fs.readFileSync(path.join(ROOT, "card-msgs.js"), "utf8"), { window: w });
+  return { COND: msgVar("COND"), EV: msgVar("EV"), cRel: msgChips("c-rel"), cSit: msgChips("c-sit"), gEv: msgChips("g-ev"), gRel: msgChips("g-rel"), CARD: w.CARD_MSGS };
+})();
+const cardGroups = (k, thanks) => WORDS_SRC.CARD[k].filter((g) => (thanks ? g.ty === "t" : g.ty !== "t")).map((g) => [g.t, g.list]);
+const evPage = (key, slug, h1, title, desc, lead) => ({ slug, h1, title, desc, lead,
+  sections: () => { const e = WORDS_SRC.EV[key]; return [...WORDS_SRC.gRel.filter(([r]) => e.t[r] && e.t[r].length).map(([r, lab]) => [lab, e.t[r]]), ["리본과 카드에 쓰는 짧은 문구", e.rib]]; },
+  cta: () => { const e = WORDS_SRC.EV[key]; return [`${e.lab} 보기`, `/catalog.html?cat=${e.cat}&utm_source=words`, e.cat]; } });
+export const WORDS_PAGES = [
+  { slug: "condolence-message", h1: "조의 문자와 위로 문자 예시", group: "슬픈 날",
+    title: "조의 문자·위로 문자 예시 모음 | 조문 가기 전, 못 갈 때, 장례 뒤",
+    desc: "부고를 받았을 때 보내는 조의 문자와 위로 문자를 조문 가기 전, 조문을 못 갈 때, 장례를 마친 뒤로 나눠 모았어요. 회사, 거래처, 친구, 가족에게 맞는 말투로 골라 복사하세요.",
+    lead: "부고를 받으면 먼저 짧은 문자로 마음을 전해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요.",
+    sections: () => WORDS_SRC.cSit.flatMap(([s, sl]) => WORDS_SRC.cRel.filter(([r]) => (WORDS_SRC.COND[s] || {})[r]).map(([r, rl]) => [`${sl} · ${rl}`, WORDS_SRC.COND[s][r]])),
+    cta: () => ["근조화환 보내기", "/?worder=funeral&utm_source=words", "condolence"] },
+  { slug: "obituary", h1: "부고 문구와 부고장 인사말", group: "슬픈 날",
+    title: "부고 문구·부고장 인사말 모음 | 기본, 가족장, 회사 부고",
+    desc: "부고를 알릴 때 쓰는 문구를 기본, 짧게, 가족장, 종교, 회사·단체로 나눠 모았어요. 꽃안부 무료 모바일 부고장에서 그대로 고를 수 있어요.",
+    lead: "부고를 알리는 글은 짧고 분명하게 써요. 아래 글은 꽃안부 무료 부고장에서 그대로 고를 수 있어요.",
+    sections: () => cardGroups("f", false), cta: () => ["무료 부고장 만들기", "/bugo?utm_source=words", null] },
+  { slug: "funeral-thanks", h1: "장례 후 감사 인사 문구", group: "슬픈 날",
+    title: "장례 후 감사 인사 문구 모음 | 조문 답례 문자",
+    desc: "장례를 마치고 조문해 주신 분들께 보내는 감사 인사 문구를 모았어요. 꽃안부 무료 감사 인사장에서 그대로 고를 수 있어요.",
+    lead: "장례를 마치면 찾아와 주신 분들께 감사 인사를 전해요. 아래 글은 꽃안부 무료 감사 인사장에서 그대로 고를 수 있어요.",
+    sections: () => cardGroups("f", true), cta: () => ["무료 감사 인사장 만들기", "/bugo/make?ty=t&utm_source=words", null] },
+  { slug: "wedding-invitation", h1: "청첩장 인사말 문구", group: "기쁜 날",
+    title: "청첩장 인사말 문구 모음 | 격식 있게, 따뜻하게, 짧게",
+    desc: "모바일 청첩장에 넣는 인사말을 격식 있게, 따뜻하게, 짧게, 부모님 이름으로 나눠 모았어요. 꽃안부 무료 모바일 청첩장에서 그대로 고를 수 있어요.",
+    lead: "청첩장 인사말은 두 사람의 말투에 맞게 골라요. 아래 글은 꽃안부 무료 청첩장에서 그대로 고를 수 있어요.",
+    sections: () => cardGroups("w", false), cta: () => ["무료 청첩장 만들기", "/wedding-card?utm_source=words", null] },
+  { slug: "wedding-thanks", h1: "결혼식 감사 인사 문구", group: "기쁜 날",
+    title: "결혼식 감사 인사 문구 모음 | 하객 답례 문자",
+    desc: "결혼식에 와 주신 분들께 보내는 감사 인사 문구를 신랑·신부용과 혼주용으로 나눠 모았어요.",
+    lead: "결혼식을 마치면 축하해 주신 분들께 감사 인사를 전해요. 아래 글은 꽃안부 무료 감사 인사장에서 그대로 고를 수 있어요.",
+    sections: () => cardGroups("w", true), cta: () => ["무료 감사 인사장 만들기", "/bugo/make?ty=t&utm_source=words", null] },
+  { ...evPage("wed", "wedding", "결혼 축하 문구", "결혼 축하 문구 모음 | 거래처, 직장, 친구에게",
+    "결혼 축하 문자와 카드 문구를 받는 분과의 사이별로 모았어요. 축하화환 리본에 쓰는 짧은 문구도 있어요.",
+    "결혼 소식을 들으면 축하 문자를 먼저 보내요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("open", "opening", "개업 축하 문구", "개업 축하 문구 모음 | 거래처, 직장, 친구에게",
+    "개업과 이전을 축하하는 문자와 카드 문구를 받는 분과의 사이별로 모았어요. 개업 화분 리본에 쓰는 짧은 문구도 있어요.",
+    "개업 축하는 문자와 화분을 함께 보내는 일이 많아요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("promo", "promotion", "승진 축하 문구", "승진 축하 문구 모음 | 거래처, 직장, 친구에게",
+    "승진과 취임을 축하하는 문자와 카드 문구를 받는 분과의 사이별로 모았어요. 축하 난 리본에 쓰는 짧은 문구도 있어요.",
+    "승진 소식에는 축하 문자를 먼저 보내고, 사무실로 난을 보내기도 해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("bday", "birthday", "생신과 생일 축하 문구", "생신·생일 축하 문구 모음 | 거래처, 직장, 친구에게",
+    "생신과 생일을 축하하는 문자와 카드 문구를 받는 분과의 사이별로 모았어요.",
+    "생일 축하는 받는 분과의 사이에 맞는 말투가 좋아요. 아래에서 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("70", "seventieth", "칠순과 환갑 축하 문구", "칠순·환갑 축하 문구 모음 | 문자와 카드에 쓰는 말",
+    "칠순과 환갑을 축하하는 문자와 카드 문구를 모았어요. 잔치 화환과 꽃바구니 리본에 쓰는 짧은 문구도 있어요.",
+    "칠순과 환갑에는 건강을 비는 말을 담아요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("baby", "baby", "출산 축하 문구", "출산 축하 문구 모음 | 거래처, 직장, 친구에게",
+    "출산을 축하하는 문자와 카드 문구를 받는 분과의 사이별로 모았어요.",
+    "출산 축하는 산모와 아기의 건강을 비는 말을 담아요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("grad", "graduation", "졸업과 입학 축하 문구", "졸업·입학 축하 문구 모음 | 문자와 카드에 쓰는 말",
+    "졸업과 입학을 축하하는 문자와 카드 문구를 모았어요. 꽃다발 카드에 쓰는 짧은 문구도 있어요.",
+    "졸업과 입학에는 그동안의 수고와 새 출발을 함께 축하해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+  { ...evPage("retire", "retirement", "정년퇴임 축하 문구", "정년퇴임 축하 문구 모음 | 문자와 카드에 쓰는 말",
+    "정년퇴임을 축하하는 문자와 카드 문구를 모았어요. 퇴임 축하 난 리본에 쓰는 짧은 문구도 있어요.",
+    "퇴임 인사는 그동안의 수고에 대한 감사를 담아요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
+];
+const WORDS_CSS = RIBBON_CSS + `\n.ph span{white-space:pre-line}.ph{align-items:flex-start}.ph button{margin-top:2px}`;
+export function wordsHtml(pg) {
+  const url = `${BASE}/words/${pg.slug}`;
+  const sections = pg.sections().filter(([, l]) => l && l.length);
+  const crumb = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+    { "@type": "ListItem", position: 1, name: "꽃안부", item: BASE + "/" },
+    { "@type": "ListItem", position: 2, name: "글귀 모음", item: BASE + "/words/" },
+    { "@type": "ListItem", position: 3, name: pg.h1, item: url } ] };
+  const page = { "@context": "https://schema.org", "@type": "Article", headline: pg.h1, description: pg.desc, url, inLanguage: "ko",
+    author: { "@type": "Florist", "@id": SHOP_ID, name: SHOP.name }, publisher: { "@type": "Florist", "@id": SHOP_ID, name: SHOP.name },
+    articleSection: sections.map(([g]) => g) };
+  const [ctaLabel, ctaHref, ctaCat] = pg.cta();
+  const from = ctaCat ? range(ctaCat) : null;
+  const others = WORDS_PAGES.filter((x) => x.slug !== pg.slug && x.group === pg.group).map((x) => `<a href="/words/${x.slug}">${esc(x.h1)}</a>`).join("");
+  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}</style>`) + `
+<body><div class="w">
+${topBar}
+<h1>${esc(pg.h1)}</h1>
+<p class="lead">${esc(pg.lead)}</p>
+${sections.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
+<a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>
+<h2>${esc(pg.group)}에 쓰는 다른 글귀</h2>
+<div class="jump" style="margin-top:10px">${others}</div>
+${footHtml(`<a href="/words/">글귀 모음 전체</a> · <a href="/msg">이름 넣어 문자 만들기</a> · <a href="/ribbon/">리본 문구</a>`)}
+</div>${COPY_JS}</body></html>
+`;
+}
+export function wordsIndexHtml() {
+  const url = `${BASE}/words/`;
+  const groups = [...new Set(WORDS_PAGES.map((x) => x.group))];
+  const list = { "@context": "https://schema.org", "@type": "ItemList", name: "꽃안부 글귀 모음", numberOfItems: WORDS_PAGES.length,
+    itemListElement: WORDS_PAGES.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: x.h1, url: `${BASE}/words/${x.slug}` })) };
+  return head("축하 문구·위로 문자 글귀 모음 | 꽃안부", "조의 문자, 부고 문구, 청첩장 인사말, 결혼·개업·승진·생신 축하 문구를 자리별로 모았어요. 눌러서 바로 복사할 수 있어요.", url, ld(list)) + `
+<body><div class="w">
+${topBar}
+<h1>글귀 모음</h1>
+<p class="lead">문자와 카드에 쓰는 글을 자리별로 모았어요. 마음에 드는 글을 눌러 복사할 수 있어요.</p>
+${groups.map((g) => `<h2>${esc(g)}</h2><div class="jump" style="margin-top:10px">${WORDS_PAGES.filter((x) => x.group === g).map((x) => `<a href="/words/${x.slug}">${esc(x.h1)}</a>`).join("")}</div>`).join("\n")}
+<a class="go" href="/msg">이름 넣어 문자 만들기</a>
+${footHtml(`<a href="/ribbon/">리본 문구 모음</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a>`)}
 </div></body></html>
 `;
 }
@@ -446,6 +558,7 @@ ${SITUATION_TXT}
 - [환갑·칠순·팔순 계산기](${BASE}/age): 몇 년생이 언제 환갑·칠순·팔순인지 세는 나이·만 나이로
 - [꽃 선물 묻고 답하기](${BASE}/guide/): 근조화환 시기·가격·리본, 여자친구·부모님·개업·승진 선물
 - [리본 문구 모음](${BASE}/ribbon/): 근조화환, 결혼 축하화환, 개업·승진·생신 리본 문구
+- [글귀 모음](${BASE}/words/): 조의·위로 문자, 부고 문구, 청첩장 인사말, 결혼·개업·승진·생신·칠순·출산·졸업·퇴임 축하 문구. 자리별 주소는 ${BASE}/words/{${WORDS_PAGES.map((x) => x.slug).join(", ")}}
 - [전국 장례식장 근조화환](${BASE}/funeral/): 장례식장별 주소, 배송비, 주문 링크
 - [무료 모바일 부고장](${BASE}/bugo): 장례식장 이름만 치면 주소가 채워지는 부고장
 - [무료 모바일 청첩장](${BASE}/wedding-card)
@@ -484,7 +597,10 @@ export function buildAi() {
   const out = { "prices.html": pricesHtml(), "faq.html": faqHtml(), "about.html": aboutHtml(), "llms.txt": llmsTxt(), "llms-full.txt": llmsFullTxt(),
     "ribbon/index.html": ribbonIndexHtml() };
   for (const pg of RIBBON_PAGES) out[`ribbon/${pg.slug}.html`] = ribbonHtml(pg);
+  out["words/index.html"] = wordsIndexHtml();
+  for (const pg of WORDS_PAGES) out[`words/${pg.slug}.html`] = wordsHtml(pg);
   fs.mkdirSync(path.join(ROOT, "ribbon"), { recursive: true });
+  fs.mkdirSync(path.join(ROOT, "words"), { recursive: true });
   for (const [f, s] of Object.entries(out)) fs.writeFileSync(path.join(ROOT, f), s);
   return Object.keys(out);
 }

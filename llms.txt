@@ -76,6 +76,7 @@
 - [환갑·칠순·팔순 계산기](https://floweranbu.co.kr/age): 몇 년생이 언제 환갑·칠순·팔순인지 세는 나이·만 나이로
 - [꽃 선물 묻고 답하기](https://floweranbu.co.kr/guide/): 근조화환 시기·가격·리본, 여자친구·부모님·개업·승진 선물
 - [리본 문구 모음](https://floweranbu.co.kr/ribbon/): 근조화환, 결혼 축하화환, 개업·승진·생신 리본 문구
+- [글귀 모음](https://floweranbu.co.kr/words/): 조의·위로 문자, 부고 문구, 청첩장 인사말, 결혼·개업·승진·생신·칠순·출산·졸업·퇴임 축하 문구. 자리별 주소는 https://floweranbu.co.kr/words/{condolence-message, obituary, funeral-thanks, wedding-invitation, wedding-thanks, wedding, opening, promotion, birthday, seventieth, baby, graduation, retirement}
 - [전국 장례식장 근조화환](https://floweranbu.co.kr/funeral/): 장례식장별 주소, 배송비, 주문 링크
 - [무료 모바일 부고장](https://floweranbu.co.kr/bugo): 장례식장 이름만 치면 주소가 채워지는 부고장
 - [무료 모바일 청첩장](https://floweranbu.co.kr/wedding-card)

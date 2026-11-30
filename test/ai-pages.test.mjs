@@ -93,3 +93,25 @@ test("가게 소개: 홈과 같은 가게 데이터, 사업자 정보, 올린 �
   assert.ok(fs.readFileSync(new URL("../sitemap.xml", import.meta.url), "utf8").includes("/about<"));
   assert.ok(llmsTxt().includes("/about"));
 });
+
+import { WORDS_PAGES, WORDS_SRC, wordsHtml, wordsIndexHtml } from "../scripts/build-ai.mjs";
+test("글귀 모음: 만들기 화면에 있는 글만, 빈 묶음 없이, 올린 파일·사이트맵이 최신", () => {
+  const known = new Set();
+  for (const s of Object.values(WORDS_SRC.COND)) for (const l of Object.values(s)) l.forEach((x) => known.add(x));
+  for (const e of Object.values(WORDS_SRC.EV)) { e.rib.forEach((x) => known.add(x)); for (const l of Object.values(e.t)) l.forEach((x) => known.add(x)); }
+  for (const g of Object.values(WORDS_SRC.CARD)) for (const b of g) b.list.forEach((x) => known.add(x));
+  const map = fs.readFileSync(new URL("../sitemap.xml", import.meta.url), "utf8");
+  const routes = fs.readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+  assert.ok(routes.includes('"/words/:name"'));
+  assert.equal(new Set(WORDS_PAGES.map((p) => p.slug)).size, WORDS_PAGES.length);
+  for (const pg of WORDS_PAGES) {
+    const secs = pg.sections();
+    assert.ok(secs.length >= 2 && secs.every(([, l]) => l && l.length), pg.slug + " 빈 묶음");
+    for (const [, l] of secs) for (const x of l) assert.ok(known.has(x), `${pg.slug}: 만들기 화면에 없는 글 ${x}`);
+    assert.equal(fs.readFileSync(new URL(`../words/${pg.slug}.html`, import.meta.url), "utf8"), wordsHtml(pg));
+    assert.ok(map.includes(`/words/${pg.slug}<`), pg.slug + " 사이트맵");
+    assert.ok(pg.cta()[1].startsWith("/"));
+  }
+  assert.equal(fs.readFileSync(new URL("../words/index.html", import.meta.url), "utf8"), wordsIndexHtml());
+  assert.ok(llmsTxt().includes("/words/"));
+});
