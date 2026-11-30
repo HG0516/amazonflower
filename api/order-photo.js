@@ -136,6 +136,8 @@ async function sendCustomerNotice({ order, guestToken, oid, path, supabaseUrl, s
       to: phone,
       text: buildDeliveryPhotoText(link),
       subject: "꽃안부 배송완료",
+      // 템플릿 "배송 완료"(docs/카카오-알림톡-템플릿-2026-11-30.md)가 준비돼 있으면 알림톡으로
+      alimtalk: { key: "DELIVERED", variables: { "#{링크}": link } },
     });
     result = { ...sent, noticeStatus: sent.sent ? "sent" : "failed" };
   }
