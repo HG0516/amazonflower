@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { askClaude, extractJson, AI_MODEL } from "../lib/ai.mjs";
 import { createRequire } from "node:module";
-import { dataUrlFor, fixParsed, frameUrls, gaonBugoText, kstToday, pageToText, scriptHangul, scriptUrls } from "../lib/parse-fix.mjs";
+import { dataUrlFor, fixParsed, frameUrls, gaonBugoText, imageUrls, kstToday, pageToText, rawHangul, scriptHangul, scriptUrls } from "../lib/parse-fix.mjs";
 
 // 장례식장 목록(공공데이터 1,117곳, 부고장 만들기와 같은 목록) — 자동읽기 결과의 장례식장 주소를 맞춰 본다.
 let HOMES = null;
@@ -130,27 +130,78 @@ async function fetchPageText(url) {
       hangul += (extra.match(/[가-힣]/g) || []).length;
     }
   }
-  return { text: text.slice(0, 10000), hangul };
+  return { text: text.slice(0, 10000), hangul, html, pageUrl };
 }
 
-// 링크를 넣었는데 못 읽었거나 예식장·날짜가 비면 텔레그램으로 바로 알린다(10/28).
-// 손님은 안 읽히면 말없이 떠나니, 새 청첩장 업체·바뀐 구조를 손님 링크로 먼저 알아채고 그날 고치기 위한 것.
-// 같은 링크는 함수 인스턴스마다 한 번만. 실패해도 응답에는 영향 없음.
-const MISS_SEEN = new Set();
-async function notifyMiss(url, why) {
+// 자동읽기 결과를 매번 텔레그램으로 알린다(11/30 형구 "인식할 때마다 성공했다 아니다").
+// 성공은 소리 없이, 못 읽었거나 칸이 비면 소리 나게. 실패 알림에는 어디까지 해 봤는지(글자·원본·그림)를 붙여 다음에 고칠 곳을 알게 한다.
+// 손님은 안 읽히면 말없이 떠나니, 새 청첩장 업체·바뀐 구조를 손님 링크로 먼저 알아채고 그날 고치기 위한 것(10/28).
+// 같은 결과는 함수 인스턴스마다 한 번만. 주간 점검(check:true)은 성공을 알리지 않는다. 알림이 실패해도 응답에는 영향 없음.
+const READ_SEEN = new Set();
+const KIND_KO = { wedding: "청첩장", funeral: "부고" };
+function readSummary(r) {
+  if (!r || typeof r !== "object") return "";
+  const d = /^\d{4}-(\d{2})-(\d{2})$/.exec(r.date || "");
+  const when = [d ? `${+d[1]}/${+d[2]}` : "", r.time || ""].filter(Boolean).join(" ");
+  return [KIND_KO[r.type] || "종류 모름", r.recipientName, when, [r.venueName, r.venueDetail].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+}
+async function notifyRead({ url = "", from = "", how = "", result = null, why = "", quiet = false }) {
   const tg = process.env.TELEGRAM_BOT_TOKEN, tgc = process.env.TELEGRAM_CHAT_ID;
-  if (!tg || !tgc || !url || MISS_SEEN.has(url)) return;
-  MISS_SEEN.add(url);
+  if (!tg || !tgc) return;
+  const miss = why || missingOf(result);
+  const ok = !miss;
+  if (ok && quiet) return;
+  const key = `${url || from}|${miss}|${readSummary(result)}`;
+  if (READ_SEEN.has(key)) return;
+  READ_SEEN.add(key);
   const tag = process.env.PROJECT_TAG ? `[${process.env.PROJECT_TAG}] ` : "";
-  let host = ""; try { host = new URL(url).host; } catch { /* 그대로 */ }
+  let where = from; try { if (url) where = new URL(url).host; } catch { /* 그대로 */ }
+  const head = ok ? "✅ 자동읽기 됨" : (result && !why) ? "⚠️ 자동읽기 일부만" : "❌ 자동읽기 못 함";
+  const text = [`${tag}${head} (${where})${how ? ` · ${how}` : ""}`, readSummary(result), ok ? "" : miss, url].filter(Boolean).join("\n");
   try {
     await fetch(`https://api.telegram.org/bot${tg}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: tgc, text: `${tag}🔗 자동읽기 못 함 (${host})\n${why}\n${url}`, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: tgc, text, disable_web_page_preview: true, disable_notification: ok }),
       signal: AbortSignal.timeout(3000),
     });
   } catch { /* 알림 실패는 무시 */ }
+}
+
+// 세 번째 길: 페이지에 있던 그림을 받아 사진 읽기로 넘긴다(11/30). 글자를 그림에 박은 청첩장·부고용.
+// 함수 한도(30초) 안에서만. 너무 작은 그림(아이콘)과 너무 큰 그림은 뺀다.
+async function readByImages(html, pageUrl, reqStart) {
+  const left = () => 27000 - (Date.now() - reqStart);
+  const urls = imageUrls(html, pageUrl);
+  if (!urls.length) return { n: 0 };
+  if (left() < 9000) return { n: 0, why: "시간 부족" };
+  const got = (await Promise.all(urls.map(async (u) => {
+    try {
+      const r = await fetch(u, { headers: { "User-Agent": PHONE_UA, Referer: pageUrl, Accept: "image/*" }, signal: AbortSignal.timeout(Math.max(2000, Math.min(5000, left() - 7000))) });
+      const ct = String((r.headers && r.headers.get && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
+      if (!r.ok || !/^image\/(jpeg|png|webp|gif)$/.test(ct)) return null;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length < 8000 || buf.length > 3_500_000) return null;
+      return { type: "image", source: { type: "base64", media_type: ct, data: buf.toString("base64") } };
+    } catch { return null; }
+  }))).filter(Boolean).slice(0, 3);
+  if (!got.length) return { n: 0 };
+  const r = await askClaude({
+    system: SYSTEM_PROMPT, maxTokens: 1024, timeoutMs: Math.max(6000, left() - 1000),
+    content: [...got, { type: "text", text: `오늘은 ${kstToday()} 입니다. 청첩장·부고 페이지에 있던 그림 ${got.length}장입니다. 그림 속 글자를 읽어 화환 배송 정보를 JSON으로만 응답하세요. 그림에 없는 칸은 빈 문자열로 둡니다.` }],
+  });
+  const j = r.ok ? extractJson(r.text) : null;
+  if (!j || typeof j !== "object") return { n: got.length, why: r.ok ? "그림 답 해석 실패" : `그림 읽기 실패(${r.reason})` };
+  return { n: got.length, result: fixParsed(j, "", Date.now(), funeralHomes()) };
+}
+// 글자로 읽은 결과의 빈 칸만 그림으로 읽은 결과로 채운다. 이미 채워진 칸은 건드리지 않는다.
+const FILL_KEYS = ["recipientName", "date", "time", "venueName", "venueAddress", "venueDetail", "groomName", "brideName", "chiefMourner"];
+function fillBlanks(base, more) {
+  if (!more) return base;
+  const out = { ...base };
+  if ((!out.type || out.type === "unknown") && more.type && more.type !== "unknown") out.type = more.type;
+  for (const k of FILL_KEYS) if (!out[k] && more[k]) out[k] = more[k];
+  return out;
 }
 function missingOf(r) {
   if (!r || typeof r !== "object") return "결과 없음";
@@ -771,6 +822,8 @@ export default async function handler(req, res) {
     body = body || {};
 
     const { url, text, image } = body;
+    const quiet = body.check === true;   // 주간 점검(scripts/check-invite-links.mjs)은 성공 알림을 보내지 않는다
+    let page = null, how = "";
 
     // 캡처 사진(부고·청첩장 이미지) — data URL(jpeg/png/webp), 4MB 이하. 글자를 읽어 같은 JSON 으로 답한다.
     if (typeof image === "string" && image) {
@@ -785,8 +838,13 @@ export default async function handler(req, res) {
         ],
       });
       const j = r.ok ? extractJson(r.text) : null;
-      if (!j || typeof j !== "object") return res.status(422).json({ error: "사진에서 내용을 읽지 못했어요. 링크를 붙여넣거나 전화(1577-2286) 주세요." });
-      return res.status(200).json({ ok: true, result: fixParsed(j, "", Date.now(), funeralHomes()) });
+      if (!j || typeof j !== "object") {
+        await notifyRead({ from: "캡처 사진", why: r.ok ? "답 해석 실패" : `사진 읽기 실패(${r.reason})` });
+        return res.status(422).json({ error: "사진에서 내용을 읽지 못했어요. 링크를 붙여넣거나 전화(1577-2286) 주세요." });
+      }
+      const shotResult = fixParsed(j, "", Date.now(), funeralHomes());
+      await notifyRead({ from: "캡처 사진", how: "사진으로", result: shotResult });
+      return res.status(200).json({ ok: true, result: shotResult });
     }
 
     // 카톡 부고 문자처럼 글과 링크가 같이 오면 둘 다 읽는다. 링크 페이지가 비어 있거나 못 열려도 글로 채운다(10/26).
@@ -804,17 +862,34 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "http/https URL만 지원합니다." });
       }
       try {
-        const page = await fetchPageText(parsed.toString());
-        // 빈 화면만 오는 부고장(브라우저에서 그리는 곳)은 읽을 게 없다. 글이 같이 왔으면 글로, 아니면 캡처·문자를 안내한다.
-        if (page.hangul >= 8) sourceText = page.text;
-        else if (!pasted) { await notifyMiss(parsed.toString(), "화면에 글자가 거의 없음"); return res.status(422).json({ error: THIN_MSG, code: "thin" }); }
+        page = await fetchPageText(parsed.toString());
       } catch (e) {
-        await notifyMiss(parsed.toString(), `열기 실패: ${String((e && e.message) || e).slice(0, 120)}`);
+        await notifyRead({ url: parsed.toString(), why: `열기 실패: ${String((e && e.message) || e).slice(0, 120)}` });
         if (!pasted) throw e;
       }
-      if (pasted) sourceText = (sourceText ? `[링크 페이지]\n${sourceText}\n\n` : "") + `[붙여넣은 글]\n${pasted}`;
+      if (page && page.hangul >= 8) { sourceText = page.text; how = "글자로"; }
+      else if (page) {
+        // 화면 글자가 거의 없을 때(11/30): ② 페이지 원본에서 한글 조각을 모아 읽고, ③ 그래도 없으면 페이지 그림을 읽는다.
+        const steps = [`글자 ${page.hangul}자`];
+        const raw = page.html ? rawHangul(page.html) : { text: "", hangul: 0 };
+        steps.push(`원본 ${raw.hangul}자`);
+        if (raw.hangul >= 8) { sourceText = `[페이지 원본에서 찾은 글자]\n${raw.text}`; how = "페이지 원본으로"; }
+        else if (!pasted) {
+          const img = page.html ? await readByImages(page.html, page.pageUrl, reqStart) : { n: 0 };
+          steps.push(`그림 ${img.n}장${img.why ? `(${img.why})` : ""}`);
+          if (img.result && !missingOf(img.result)) {
+            await notifyRead({ url: parsed.toString(), how: `그림 ${img.n}장으로`, result: img.result, quiet });
+            return res.status(200).json({ ok: true, result: img.result });
+          }
+          await notifyRead({ url: parsed.toString(), how: steps.join(" · "), result: img.result || null, why: img.result ? "" : "화면에 읽을 글자·그림이 없음" });
+          if (img.result && img.result.venueName) return res.status(200).json({ ok: true, result: img.result });
+          return res.status(422).json({ error: THIN_MSG, code: "thin" });
+        }
+      }
+      if (pasted) { sourceText = (sourceText ? `[링크 페이지]\n${sourceText}\n\n` : "") + `[붙여넣은 글]\n${pasted}`; how = how ? `${how} + 붙여넣은 글` : "붙여넣은 글로"; }
     } else if (text && typeof text === "string" && text.trim()) {
       sourceText = text.trim().slice(0, 8000);
+      how = "붙여넣은 글로";
     } else {
       return res
         .status(400)
@@ -883,12 +958,17 @@ export default async function handler(req, res) {
         .json({ error: "AI 분석 중 오류가 발생했습니다.", detail: ai.status });
     }
     if (!ai.parsed) {
-      if (url && typeof url === "string") await notifyMiss(url.trim(), `AI 답 해석 실패: ${ai.bad}`);
+      await notifyRead({ url: typeof url === "string" ? url.trim() : "", from: "붙여넣은 글", why: `AI 답 해석 실패: ${String(ai.bad).slice(0, 120)}` });
       return res.status(500).json({ error: "AI 응답을 해석하지 못했습니다.", raw: ai.bad.slice(0, 300) });
     }
     const parsed = ai.parsed;
-    const result = fixParsed(parsed, sourceText, Date.now(), funeralHomes());
-    if (url && typeof url === "string") { const miss = missingOf(result); if (miss) await notifyMiss(url.trim(), miss); }
+    let result = fixParsed(parsed, sourceText, Date.now(), funeralHomes());
+    // 글자로 읽었는데 칸이 비면, 시간이 남을 때 페이지 그림으로 빈 칸만 채워 본다(11/30).
+    if (missingOf(result) && page && page.html && 27000 - (Date.now() - reqStart) > 12000) {
+      const img = await readByImages(page.html, page.pageUrl, reqStart);
+      if (img.result) { const before = missingOf(result); result = fillBlanks(result, img.result); if (missingOf(result) !== before) how = `${how} + 그림 ${img.n}장`; }
+    }
+    await notifyRead({ url: typeof url === "string" ? url.trim() : "", from: "붙여넣은 글", how, result, quiet });
 
     return res.status(200).json({ ok: true, result });
   } catch (err) {
