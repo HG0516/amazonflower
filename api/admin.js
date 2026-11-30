@@ -24,7 +24,7 @@ import {
 import { beginOrderCancellation } from "../lib/order-coordination.mjs";
 import { AWAITING, BANK_TRANSFER, EXPIRED, MANUAL_BANK, VA_METHOD, markDeposited, readOrderRow } from "../lib/deposit-orders.mjs";
 import { compatFetch, compatFetchJson } from "../lib/schema-compat.mjs";
-import { markDeliveredFromKakao, markOrderedFromKakao, undoToken } from "../lib/kakao-sync.mjs";
+import { findOpenOrderFromKakao, markDeliveredFromKakao, markOrderedFromKakao, undoToken } from "../lib/kakao-sync.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 조회가 깨지지 않게(lib/schema-compat.mjs).
 // 이 파일 안의 fetch 는 전부 이걸 거친다. orders 가 아닌 요청은 그대로 통과.
@@ -215,13 +215,43 @@ export default async function handler(req, res) {
   // ordered(11/30): 발주방에 올라온 '사이트 발주 글'과 딱 하나 맞는 주문을 발주 완료로 바꾼다(lib/kakao-sync.mjs).
   // 잘못 맞았을 때를 위해 회신에 되돌리기 버튼을 단다. 같은 비밀값, 주문 상태 new→ordered 한 가지만.
   // delivered(11/30): 배송 사진까지 카톡에서 확인된 주문을 배송완료로. 손님에게 문자는 안 나간다. 되돌리기 버튼 같이.
-  if (body.resource === "kakao" && ["alert", "ordered", "delivered"].includes(body.action)) {
+  // confirm(11/30): 짝이 추측일 때는 바꾸지 않고, 카톡 배송 사진과 사이트 주문을 나란히 보여 주며 묻는다. 버튼을 눌러야 배송완료.
+  if (body.resource === "kakao" && ["alert", "ordered", "delivered", "confirm"].includes(body.action)) {
     const KSECRET = process.env.KAKAO_ALERT_SECRET || "";
     if (!KSECRET || !safeEqual(String(req.headers.authorization || ""), `Bearer ${KSECRET}`)) {
       return res.status(401).json({ error: "unauthorized" });
     }
     const text = String(body.text || "").slice(0, 3500).trim();
     if (!text) return res.status(400).json({ error: "text 없음" });
+    if (body.action === "confirm") {
+      const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!SU || !SK) return res.status(503).json({ ok: false, reason: "db" });
+      const out = await findOpenOrderFromKakao({ text, supabaseUrl: SU, serviceKey: SK, fetchImpl: compatFetch })
+        .catch((e) => { console.error("kakao confirm", e && e.message); return { ok: false, reason: "db" }; });
+      if (out.ok) {
+        const o = out.order, usec = process.env.CRON_SECRET || process.env.TOSS_SECRET_KEY || "";
+        const cut = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+        let who = o.ribbon_sender || "", words = o.ribbon_text || "";
+        if (!who && !words && o.ribbon) { const ps = String(o.ribbon).split(" / "); if (ps.length >= 2) { who = ps[0]; words = ps.slice(1).join(" / "); } else words = ps[0]; }
+        await notifyChange([
+          "🤔 이 배송 사진, 이 주문이 맞나요?",
+          "짝이 확실하지 않아 사이트는 그대로 뒀어요.",
+          "",
+          "📷 카톡에 올라온 배송 사진",
+          cut(body.photoLabel, 80) || "(이름 줄 없음)",
+          cut(body.photoAddr, 120),
+          "",
+          "🧾 사이트 주문",
+          `${o.product_label || o.product_code || "주문"} · 받는분 ${o.recipient_name || "-"}`,
+          who || words ? `리본: ${cut(who, 60)}${who && words ? " / " : ""}${cut(words, 60)}` : "",
+          o.venue ? `장소: ${cut(o.venue, 60)}` : "",
+          o.order_id,
+          body.why ? `\n왜 헷갈리나: ${cut(body.why, 160)}` : "",
+        ].filter((l) => l !== "").join("\n").replace("그대로 뒀어요.\n📷", "그대로 뒀어요.\n\n📷").replace("\n🧾", "\n\n🧾"),
+        { buttons: usec ? [[{ text: "✅ 맞아요 · 배송완료 처리", url: `${ORIGIN}/api/order-confirm?id=${encodeURIComponent(o.order_id)}&mode=dlv&t=${undoToken(usec, o.order_id, "dlv")}` }]] : null });
+      }
+      return res.status(200).json({ ok: out.ok, reason: out.reason || null, matched: out.matched || 0, orderId: out.ok ? out.order.order_id : null });
+    }
     if (body.action === "ordered" || body.action === "delivered") {
       const dlv = body.action === "delivered";
       const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
