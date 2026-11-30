@@ -356,3 +356,103 @@ test("효담부고: 데이터를 글로 — 발인은 한국 시간, 전화번�
   assert.equal(gaonBugoText({}), "");
   assert.equal(gaonBugoText(null), "");
 });
+
+// ── 11/30 글자로 못 읽을 때: ② 페이지 원본 ③ 페이지 그림, 그리고 읽을 때마다 텔레그램 알림 ──
+import { rawHangul, imageUrls } from "../lib/parse-fix.mjs";
+
+test("원본 조각: 압축된 한글(\\u·%)과 태그 속 글자를 꺼내고 전화번호는 지운다", () => {
+  const html = `<div id=app></div><script>window.__D={"a":"\\uc2e0\\ub791 \\uae40\\ubbfc\\uc218"}</script>
+<img alt="더컨벤션 잠실 그랜드볼룸" src="/x.jpg"><a href="/m?q=%EC%8B%A0%EB%B6%80%20%EC%9D%B4%EC%A7%80%EC%9D%80">.</a>
+<p data-t="연락처 010-1234-5678"></p><style>.가나다{}</style>`;
+  const r = rawHangul(html);
+  for (const s of ["신랑 김민수", "더컨벤션 잠실 그랜드볼룸", "신부 이지은"]) assert.ok(r.text.includes(s), s);
+  assert.ok(!r.text.includes("010-1234-5678"));
+  assert.ok(!r.text.includes("가나다"));
+  assert.ok(r.hangul >= 8);
+});
+
+test("그림 주소: 대표 그림·본문 그림을 앞에서부터, 아이콘·로고·svg 는 뺀다", () => {
+  const html = `<meta property="og:image" content="https://cdn.x.com/card/main.jpg">
+<img src="/img/logo.png"><img data-src="/img/page2.jpg"><img src="/icons/share.png"><img src="/a.svg">
+<div style="background-image:url('/bg/page3.webp')"></div>`;
+  assert.deepEqual(imageUrls(html, "https://card.x.com/abc"),
+    ["https://cdn.x.com/card/main.jpg", "https://card.x.com/img/page2.jpg", "https://card.x.com/bg/page3.webp"]);
+});
+
+const WEDDING_OUT = { type: "wedding", recipientName: "김민수·이지은", groomName: "김민수", brideName: "이지은", date: "2026-12-05", time: "12:00", venueName: "더컨벤션 잠실" };
+async function runRoute(body, route, out = WEDDING_OUT) {
+  const old = { fetch: globalThis.fetch, key: process.env.ANTHROPIC_API_KEY, tg: process.env.TELEGRAM_BOT_TOKEN, chat: process.env.TELEGRAM_CHAT_ID };
+  const ai = [], tg = [];
+  process.env.ANTHROPIC_API_KEY = "test-key"; process.env.TELEGRAM_BOT_TOKEN = "t"; process.env.TELEGRAM_CHAT_ID = "c";
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.startsWith("https://api.anthropic.com/")) {
+      ai.push(JSON.parse(init.body).messages[0].content);
+      return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(out) }] }), { status: 200 });
+    }
+    if (u.startsWith("https://api.telegram.org/")) { tg.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); }
+    return route(u);
+  };
+  try {
+    const res = mockResponse();
+    await parseUrl({ method: "POST", body }, res);
+    return { res, ai, tg };
+  } finally {
+    globalThis.fetch = old.fetch;
+    for (const [k, v] of [["ANTHROPIC_API_KEY", old.key], ["TELEGRAM_BOT_TOKEN", old.tg], ["TELEGRAM_CHAT_ID", old.chat]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+}
+const htmlRes = (s) => new Response(s, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+
+test("화면 글자가 없으면 페이지 원본의 압축된 글자로 읽고, 성공은 소리 없이 알린다", async () => {
+  const page = `<html><body><div id="root"></div><script>self.D="\\uc2e0\\ub791 \\uae40\\ubbfc\\uc218 \\uc2e0\\ubd80 \\uc774\\uc9c0\\uc740 \\ub354\\ucee8\\ubca4\\uc158 \\uc7a0\\uc2e4"</script></body></html>`;
+  const { res, ai, tg } = await runRoute({ url: "https://raw.example.com/c/1" }, () => htmlRes(page));
+  assert.equal(res.statusCode, 200);
+  assert.match(String(ai[0]), /\[페이지 원본에서 찾은 글자\][\s\S]*신랑 김민수/);
+  assert.equal(tg.length, 1);
+  assert.match(tg[0].text, /✅ 자동읽기 됨 \(raw\.example\.com\) · 페이지 원본으로/);
+  assert.match(tg[0].text, /청첩장 · 김민수·이지은 · 12\/5 12:00 · 더컨벤션 잠실/);
+  assert.equal(tg[0].disable_notification, true);
+});
+
+test("글자도 원본 조각도 없으면 페이지 그림을 받아 사진 읽기로 넘긴다", async () => {
+  const page = `<html><head><meta property="og:image" content="https://img.example.com/card.jpg"></head><body><div id="root"></div></body></html>`;
+  const jpg = new Uint8Array(20000).fill(7);
+  const { res, ai, tg } = await runRoute({ url: "https://pic.example.com/c/2" }, (u) =>
+    u === "https://img.example.com/card.jpg" ? new Response(jpg, { status: 200, headers: { "content-type": "image/jpeg" } }) : htmlRes(page));
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.result.venueName, "더컨벤션 잠실");
+  assert.equal(ai.length, 1);
+  assert.equal(ai[0][0].type, "image");
+  assert.equal(ai[0][0].source.media_type, "image/jpeg");
+  assert.match(tg[0].text, /✅ 자동읽기 됨 \(pic\.example\.com\) · 그림 1장으로/);
+});
+
+test("셋 다 안 되면 캡처 안내, 어디까지 해 봤는지 붙여 소리 나게 알린다", async () => {
+  const { res, ai, tg } = await runRoute({ url: "https://empty.example.com/c/3" }, () => htmlRes(`<html><body><div id="root"></div></body></html>`));
+  assert.equal(res.statusCode, 422);
+  assert.equal(res.body.code, "thin");
+  assert.equal(ai.length, 0);
+  assert.match(tg[0].text, /❌ 자동읽기 못 함 \(empty\.example\.com\) · 글자 0자 · 원본 0자 · 그림 0장/);
+  assert.match(tg[0].text, /화면에 읽을 글자·그림이 없음/);
+  assert.equal(tg[0].disable_notification, false);
+});
+
+test("칸이 비면 일부만으로 소리 나게, 주간 점검(check)은 성공을 알리지 않는다", async () => {
+  const body = `<html><body><p>${"김민수 이지은 결혼합니다 ".repeat(20)}</p></body></html>`;
+  const part = await runRoute({ url: "https://part.example.com/c/4" }, () => htmlRes(body), { ...WEDDING_OUT, venueName: "" });
+  assert.match(part.tg[0].text, /⚠️ 자동읽기 일부만 \(part\.example\.com\) · 글자로/);
+  assert.match(part.tg[0].text, /빈 칸: 예식장/);
+  assert.equal(part.tg[0].disable_notification, false);
+  const chk = await runRoute({ url: "https://chk.example.com/c/5", check: true }, () => htmlRes(body));
+  assert.equal(chk.res.statusCode, 200);
+  assert.equal(chk.tg.length, 0);
+});
+
+test("붙여넣은 글과 캡처 사진도 매번 알린다", async () => {
+  const t = await runRoute({ text: "12월 5일 12시 더컨벤션 잠실 김민수 이지은 결혼합니다" }, () => htmlRes(""));
+  assert.match(t.tg[0].text, /✅ 자동읽기 됨 \(붙여넣은 글\) · 붙여넣은 글로/);
+  const png = "data:image/png;base64," + Buffer.from("x".repeat(100)).toString("base64");
+  const p = await runRoute({ image: png }, () => htmlRes(""));
+  assert.match(p.tg[0].text, /✅ 자동읽기 됨 \(캡처 사진\) · 사진으로/);
+});

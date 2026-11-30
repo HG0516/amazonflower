@@ -1,6 +1,6 @@
 // 청첩장 자동읽기 주간 점검(10/28). 업체마다 대표 링크 하나를 실제 사이트(/api/parse-url)에 넣어
 // 이름·날짜·예식장이 다 나오는지 본다. 하나라도 비면 exit 1 → GitHub 가 실패 메일을 보내고,
-// 서버도 같은 링크를 "자동읽기 못 함"으로 텔레그램에 알린다(api/parse-url.js notifyMiss).
+// 서버도 같은 링크를 "자동읽기 못 함"으로 텔레그램에 알린다(api/parse-url.js notifyRead).
 // 업체가 사이트를 바꾸면 여기서 먼저 깨진다. 새 업체를 맞추면 LINKS 에 한 줄 더한다.
 // 실행: node scripts/check-invite-links.mjs [https://floweranbu.co.kr]
 const BASE = process.argv[2] || process.env.CHECK_BASE || "https://floweranbu.co.kr";
@@ -26,7 +26,7 @@ async function one([name, url]) {
     const r = await fetch(`${BASE}/api/parse-url`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, check: true }),   // 성공은 텔레그램에 안 알림
       signal: AbortSignal.timeout(60000),
     });
     const j = await r.json().catch(() => ({}));
