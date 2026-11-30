@@ -195,3 +195,55 @@ test("결제 키는 실제·시험 여부만 보여 주고 값은 안 낸다", (
   assert.equal(setupStatus({}).tossMode, "none");
   assert.equal(JSON.stringify(setupStatus({ TOSS_SECRET_KEY: "live_sk_abc" })).includes("live_sk_abc"), false);
 });
+
+// ── 11/30 카카오 알림톡: 발신 프로필 + 템플릿 ID 가 있으면 알림톡, 없으면 지금처럼 문자 ──
+import { sendTransactionalText, alimtalkFor } from "../lib/solapi.mjs";
+import { alimtalkConfigured } from "../lib/setup-status.mjs";
+
+const ATA_KEYS = { SOLAPI_API_KEY: "k", SOLAPI_API_SECRET: "s" };
+async function capture(env, alimtalk) {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push(JSON.parse(init.body).messages[0]);
+    return new Response(JSON.stringify({ groupInfo: { count: { registeredSuccess: 1, registeredFailed: 0 } } }), { status: 200 });
+  };
+  const r = await sendTransactionalText({ to: "010-1234-5678", text: "[꽃안부] 배송을 완료했습니다.", alimtalk, env, fetchImpl });
+  return { r, m: sent[0] };
+}
+
+test("알림톡: 템플릿이 준비되면 ATA 로, 발신번호가 있으면 문자 대신 보내기 켬", async () => {
+  const env = { ...ATA_KEYS, SOLAPI_SENDER: "0313143003", SOLAPI_PFID: "KA01PF", SOLAPI_TPL_DELIVERED: "KA01TP" };
+  const { r, m } = await capture(env, { key: "DELIVERED", variables: { "#{링크}": "https://floweranbu.co.kr/delivery-photo.html#t=x" } });
+  assert.deepEqual(r, { sent: true, type: "ATA" });
+  assert.equal(m.type, "ATA");
+  assert.equal(m.from, "0313143003");
+  assert.deepEqual(m.kakaoOptions, { pfId: "KA01PF", templateId: "KA01TP", variables: { "#{링크}": "https://floweranbu.co.kr/delivery-photo.html#t=x" }, disableSms: false });
+  assert.equal(m.text, undefined);
+});
+
+test("알림톡: 발신번호가 없어도 알림톡은 가고 문자 대신 보내기는 끈다", async () => {
+  const { r, m } = await capture({ ...ATA_KEYS, SOLAPI_PFID: "KA01PF", SOLAPI_TPL_DELIVERED: "KA01TP" }, { key: "DELIVERED", variables: {} });
+  assert.equal(r.sent, true);
+  assert.equal(m.from, undefined);
+  assert.equal(m.kakaoOptions.disableSms, true);
+});
+
+test("알림톡: 템플릿 ID 가 없으면 지금처럼 문자, 문자 키도 없으면 보내지 않는다", async () => {
+  const sms = await capture({ ...ATA_KEYS, SOLAPI_SENDER: "0313143003", SOLAPI_PFID: "KA01PF" }, { key: "DELIVERED", variables: {} });
+  assert.equal(sms.m.type, "SMS");
+  assert.equal(sms.m.kakaoOptions, undefined);
+  const none = await capture({ ...ATA_KEYS, SOLAPI_PFID: "KA01PF" }, { key: "DELIVERED", variables: {} });
+  assert.deepEqual(none.r, { sent: false, reason: "env_missing" });
+  assert.equal(none.m, undefined);
+  assert.equal(alimtalkFor("DELIVERED", { SOLAPI_TPL_DELIVERED: "x" }), null);
+});
+
+test("설정 점검: 알림톡 준비 여부, 배송 사진은 알림톡만 있어도 자동 발송", () => {
+  const env = { ...ATA_KEYS, SOLAPI_PFID: "KA01PF", SOLAPI_TPL_DELIVERED: "KA01TP" };
+  assert.equal(alimtalkConfigured("DELIVERED", env), true);
+  assert.equal(alimtalkConfigured("DELIVERED", { ...env, SOLAPI_PFID: "" }), false);
+  assert.equal(photoNoticeEffective(env), "sms");
+  assert.equal(photoNoticeEffective({ ...env, PHOTO_NOTICE_MODE: "manual" }), "manual");
+  assert.deepEqual(setupStatus(env).alimtalk, { profile: true, delivered: true });
+  assert.ok(!JSON.stringify(setupStatus(env)).includes("KA01TP"));
+});
