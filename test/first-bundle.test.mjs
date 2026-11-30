@@ -32,6 +32,7 @@ import {
 } from "../lib/photo-access.mjs";
 import { beginOrderCancellation } from "../lib/order-coordination.mjs";
 import { priceOf } from "../products.mjs";
+import { isWeeklyDay } from "../lib/daily-numbers.mjs";
 
 function mockResponse() {
   return {
@@ -1229,7 +1230,8 @@ test("briefings and delivery warnings exclude refund-pending orders at query and
     }, briefRes);
     assert.equal(briefRes.statusCode, 200);
     assert.equal(briefingQueries, 8, "briefing re-reads orders after the AI wait before sending");
-    assert.equal(numbersQueries, 1, "morning adds one read of yesterday's orders");
+    // 월요일엔 주간 보고(lib/daily-numbers weeklyNumbersSection)가 지난주 주문을 한 번 더 읽는다. 예전엔 월요일마다 이 시험만 실패했다(11/30).
+    assert.equal(numbersQueries, isWeeklyDay() ? 2 : 1, "morning adds one read of yesterday's orders (+1 for the Monday weekly report)");
     assert.match(briefingText, /📊 어제 /);
     assert.match(briefingText, /Vercel 토큰을 넣으면/);
 

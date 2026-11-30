@@ -53,7 +53,8 @@
     { id:"yearend",   start:"11-20", end:"12-15", priority:6, emoji:"🎀",
       badge:"연말 인사", title:"연말 승진·인사 축하난",
       message:"한 해 감사 인사, 거래처·임원께 품격 있는 난", cat:"oriental", theme:"#1f6f54" },
-    { id:"xmas",      start:"12-01", end:"12-25", priority:8, emoji:"🎄",
+    // 12/1~15 는 인사철(연말 승진·인사 난)이 먼저(11/30 형구). 예전엔 12/1부터 크리스마스가 가려 인사철 띠가 열흘만 보였다.
+    { id:"xmas",      start:"12-16", end:"12-25", priority:8, emoji:"🎄",
       badge:"크리스마스", title:"크리스마스 꽃·포인세티아",
       message:"연말 분위기를 화사하게 — 포인세티아·꽃다발", cat:"plant", theme:"#c0392b" }
   ];
