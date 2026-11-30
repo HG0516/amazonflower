@@ -556,8 +556,8 @@ const RIB = {
   wedding: { right: noRead("祝 結婚 (축 결혼)"), flower: "#f6d5d9", stroke: "#e2a9b1", band: "#fff8f0" },
   open: { right: noRead("祝 開業 (축 개업)"), flower: "#f8e2b8", stroke: "#e3bb6e", band: "#fff8f0" },
 };
-function ribbonSvg(kind, left) {
-  const k = RIB[kind];
+export function ribbonSvg(kind, left, right) {
+  const k = right ? { ...RIB[kind], right: noRead(right) } : RIB[kind];
   const flowers = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return `<circle cx="${(160 + Math.cos(a) * 58).toFixed(1)}" cy="${(92 + Math.sin(a) * 58).toFixed(1)}" r="17" fill="${k.flower}" stroke="${k.stroke}"/>`; }).join("");
   const lines = Math.max([...k.right].length, [...left].length);
   const size = lines > 14 ? 11 : 13;
@@ -636,7 +636,7 @@ ul.gl a{display:block;font-size:17px;font-weight:700;text-decoration:none}ul.gl 
 .top1{margin-top:16px}.top1 a{display:block;padding:14px 16px;border-radius:14px;background:var(--paper);border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:17px}.top1 span{display:block;margin-top:2px;color:var(--soft);font-weight:400;font-size:15px}
 h2.gh{margin:30px 0 0}
 .hero{display:block;position:relative;margin-top:14px;border-radius:16px;overflow:hidden;background:#eee;text-decoration:none}
-.hero img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.hero img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 @media (min-width:600px){.hero img{aspect-ratio:16/10;object-position:center 30%}}
 .hero span{position:absolute;left:10px;bottom:10px;padding:5px 11px;border-radius:999px;background:rgba(20,40,30,.82);color:#fff;font-size:13px;font-weight:700}
 .ans .q{display:block;margin-bottom:6px;font-size:15px;color:var(--accent);font-weight:800}
@@ -645,7 +645,7 @@ figure.vis svg{display:block;width:100%;max-width:420px;margin:0 auto;height:aut
 figure.vis figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:8px;font-size:13.5px;color:var(--soft);text-align:center}
 ul.pg{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 ul.pg li{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;min-width:0}
-ul.pg img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#eee}
+ul.pg img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;background:#eee}
 ul.pg .nm{padding:8px 10px 0;flex:1}ul.pg .nm b{display:block;font-size:14.5px;font-weight:600;line-height:1.4}ul.pg .nm span{font-size:16px;font-weight:800}
 ul.pg .buy{margin:8px 10px 10px;padding:9px 0;border-radius:10px;background:var(--accent);color:#fff;text-align:center;font-size:14px;font-weight:700;text-decoration:none}
 @media (min-width:600px){ul.pg{grid-template-columns:repeat(3,1fr)}}`;

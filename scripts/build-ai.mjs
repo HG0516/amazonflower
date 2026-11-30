@@ -16,6 +16,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PRODUCTS } from "../products.mjs";
+import { ribbonSvg } from "./build-guide.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr").replace(/\/+$/, "");
@@ -106,7 +107,7 @@ ul.it .buy{flex:0 0 auto;padding:9px 14px;border-radius:10px;background:var(--ac
 .go{display:block;margin-top:22px;padding:15px;border-radius:14px;background:var(--accent);color:#fff;text-align:center;font-size:16px;font-weight:800;text-decoration:none}
 .foot{margin-top:30px;font-size:13px;color:var(--faint)}.nw{white-space:nowrap}`;
 
-function head(title, desc, canon, extra = "") {
+function head(title, desc, canon, extra = "", ogImage = `${BASE}/og_preview.png`) {
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -120,7 +121,7 @@ function head(title, desc, canon, extra = "") {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}">
-<meta property="og:image" content="${BASE}/og_preview.png">
+<meta property="og:image" content="${esc(ogImage)}">
 <meta name="theme-color" content="#1f4733">
 <link rel="icon" href="/favicon.ico">
 <style>${CSS}</style>
@@ -233,11 +234,13 @@ export function aboutHtml() {
     { "@type": "ListItem", position: 1, name: "꽃안부", item: BASE + "/" },
     { "@type": "ListItem", position: 2, name: "꽃안부 소개", item: url } ] };
   const cats = CATS.map(([c, label, d]) => { const r = range(c); return r ? `<li><a href="/prices#${c}">${esc(label)}</a> ${won(r[0])}부터 ${byCat(c).length}가지. ${esc(d)}</li>` : ""; }).join("");
-  return head(title, desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>ol.st,ul.st{margin:8px 0 0;padding-left:20px}ol.st li,ul.st li{padding:4px 0}</style>`) + `
+  return head(title, desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>ol.st,ul.st{margin:8px 0 0;padding-left:20px}ol.st li,ul.st li{padding:4px 0}${PHOTO_CSS}</style>\n${SENT_JS}`, encodeURI(`${BASE}/photos/hero/대표2.jpg`)) + `
 <body><div class="w">
 ${topBar}
 <h1>꽃안부 소개</h1>
 <p class="lead">경기 시흥에서 1993년부터 같은 사장님이 운영하는 꽃집이에요. 근조화환, 축하화환, 꽃다발, 꽃바구니, 난, 관엽식물을 전국에 당일 배송해요.</p>
+<figure class="old"><img src="/photos/hero/대표2.jpg" alt="1990년대 꽃안부 가게의 꽃 냉장고와 화분" width="1200" height="823" fetchpriority="high"><figcaption>1990년대 가게 사진이에요.</figcaption></figure>
+<section data-sent-flow hidden style="margin-top:22px"></section>
 <div class="box"><dl class="kv">
 <dt>상호</dt><dd>${esc(SHOP.name)} (${esc(SHOP.company)})</dd>
 <dt>대표</dt><dd>${esc(SHOP.owner)}</dd>
@@ -423,7 +426,44 @@ export const WORDS_PAGES = [
     "정년퇴임을 축하하는 문자와 카드 문구를 모았어요. 퇴임 축하 난 리본에 쓰는 짧은 문구도 있어요.",
     "퇴임 인사는 그동안의 수고에 대한 감사를 담아요. 받는 분과의 사이에 맞는 글을 골라 복사하세요."), group: "기쁜 날" },
 ];
-const WORDS_CSS = RIBBON_CSS + `\n.ph span{white-space:pre-line}.ph{align-items:flex-start}.ph button{margin-top:2px}`;
+// ── 사진·그림(11/30 형구 "이미지나 이런 거 같이 넣을 거 없니") ──
+// 맨 위 큰 사진 = 실제 파는 상품 사진. 관리 화면에서 공개한 실제 배송 사진이 2장 넘으면 sent-strip.js 가 그 자리를 배송 사진 슬라이드로 바꾼다.
+// 리본 그림은 안내 페이지(build-guide.mjs ribbonSvg)와 같은 것. 상품 카드는 사진·가격·주문 버튼.
+const PHOTO_CSS = `
+.hero{display:block;position:relative;margin-top:14px;border-radius:16px;overflow:hidden;background:var(--line);text-decoration:none}
+.hero img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+@media (min-width:600px){.hero img{aspect-ratio:16/10;object-position:center 30%}}
+.hero span{position:absolute;left:10px;bottom:10px;padding:5px 11px;border-radius:999px;background:rgba(20,40,30,.82);color:#fff;font-size:13px;font-weight:700}
+figure.vis{margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+figure.vis svg{display:block;width:100%;max-width:420px;margin:0 auto;height:auto;font-family:inherit}
+figure.vis figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:8px;font-size:13.5px;color:var(--soft);text-align:center}
+ul.pg{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ul.pg li{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;min-width:0}
+ul.pg img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;background:var(--line)}
+ul.pg .nm{padding:8px 10px 0;flex:1}ul.pg .nm b{display:block;font-size:14.5px;font-weight:600;line-height:1.4}ul.pg .nm span{font-size:16px;font-weight:800}
+ul.pg .buy{margin:8px 10px 10px;padding:9px 0;border-radius:10px;background:var(--accent);color:#fff;text-align:center;font-size:14px;font-weight:700;text-decoration:none}
+@media (min-width:600px){ul.pg{grid-template-columns:repeat(3,1fr)}}
+.old{margin:16px 0 0}.old img{display:block;width:100%;height:auto;border-radius:16px;aspect-ratio:1200/823;object-fit:cover;background:var(--line)}
+.old figcaption{margin-top:6px;font-size:13.5px;color:var(--soft)}`;
+const SENT_JS = `<script src="/supabase-config.js" defer></script>\n<script src="/sent-strip.js?v=20261127" defer></script>`;
+const sale = (pc) => onSale.find((p) => p.pc === pc && p.photos && p.photos[0]);
+const heroPhoto = (pc, cat) => { const p = sale(pc); return p ? `<div data-sent-slide="${esc(cat)}"><a class="hero" href="/catalog.html?item=${encodeURIComponent(p.pc)}&amp;utm_source=words"><img src="${esc(p.photos[0])}" alt="꽃안부 ${esc(itemName(p))}" width="720" height="540" fetchpriority="high"><span>꽃안부 ${esc(p.name)} · ${won(p.price)}</span></a></div>` : ""; };
+const cards = (pcs) => { const l = pcs.map(sale).filter(Boolean); return l.length ? `<ul class="pg">${l.map((p) => `<li><a href="/catalog.html?item=${encodeURIComponent(p.pc)}&amp;utm_source=words"><img src="${esc(p.photos[0])}" alt="${esc(itemName(p))}" loading="lazy" width="300" height="300"></a><div class="nm"><b>${esc(itemName(p))}</b><span>${won(p.price)}</span></div><a class="buy" href="/?pc=${encodeURIComponent(p.pc)}&amp;utm_source=words">주문</a></li>`).join("")}</ul>` : ""; };
+// 글귀 페이지별: 맨 위 사진(상품 코드·배송 사진 분류), 리본 그림(종류·보내는 분·문구), 같이 보내는 꽃(상품 코드).
+// 부고 문구·감사 인사·청첩장 인사말은 유족·두 사람이 쓰는 글이라 꽃을 팔지 않는다(사진 없음).
+const WORDS_PIC = {
+  "condolence-message": { hero: ["WC-01", "condolence"], rib: ["funeral", "○○주식회사 임직원 일동"], picks: ["WC-01", "WC-04", "WC-02"], pickH: "조문 대신 보내는 근조화환" },
+  wedding: { hero: ["WG-01", "congrats"], rib: ["wedding", "○○주식회사 임직원 일동"], picks: ["WG-01", "WG-06", "WG-03"], pickH: "예식장으로 보내는 축하화환" },
+  opening: { hero: ["PL-003", "plant"], rib: ["open", "주식회사 ○○ 대표 ○○○"], picks: ["PL-003", "PL-009", "PL-019"], pickH: "개업에 많이 보내는 화분" },
+  promotion: { hero: ["OR-008", "orchid"], rib: ["open", "○○주식회사 임직원 일동", "祝 昇進 (축 승진)"], picks: ["OR-008", "OR-003"], pickH: "승진에 많이 보내는 난" },
+  birthday: { hero: ["BS-001", "basket"], picks: ["BS-001", "BS-008", "BQ-006"], pickH: "생일에 많이 보내는 꽃" },
+  seventieth: { hero: ["BS-004", "basket"], picks: ["BS-004", "BS-005", "BS-006"], pickH: "잔치 자리에 어울리는 꽃" },
+  baby: { hero: ["BS-007", "basket"], picks: ["BS-007", "BS-012"], pickH: "출산 축하에 보내는 꽃바구니" },
+  graduation: { hero: ["BQ-004", "bouquet"], picks: ["BQ-004", "BQ-005", "BQ-001"], pickH: "졸업식에 들고 가는 꽃다발" },
+  retirement: { hero: ["OR-008", "orchid"], picks: ["OR-008", "BQ-007", "BS-002"], pickH: "퇴임 축하에 보내는 꽃" },
+};
+
+const WORDS_CSS = RIBBON_CSS + `\n.ph span{white-space:pre-line}.ph{align-items:flex-start}.ph button{margin-top:2px}` + PHOTO_CSS;
 export function wordsHtml(pg) {
   const url = `${BASE}/words/${pg.slug}`;
   const sections = pg.sections().filter(([, l]) => l && l.length);
@@ -437,12 +477,19 @@ export function wordsHtml(pg) {
   const [ctaLabel, ctaHref, ctaCat] = pg.cta();
   const from = ctaCat ? range(ctaCat) : null;
   const others = WORDS_PAGES.filter((x) => x.slug !== pg.slug && x.group === pg.group).map((x) => `<a href="/words/${x.slug}">${esc(x.h1)}</a>`).join("");
-  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}</style>`) + `
+  const pic = WORDS_PIC[pg.slug];
+  const og = pic && sale(pic.hero[0]) ? BASE + sale(pic.hero[0]).photos[0] : undefined;
+  const ribbon = pic && pic.rib ? `<h2>리본은 이렇게 달려요</h2>${ribbonSvg(...pic.rib)}` : "";
+  const picks = pic && pic.picks ? `<h2>${esc(pic.pickH)}</h2>${cards(pic.picks)}` : "";
+  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}</style>` + (pic ? "\n" + SENT_JS : ""), og) + `
 <body><div class="w">
 ${topBar}
 <h1>${esc(pg.h1)}</h1>
 <p class="lead">${esc(pg.lead)}</p>
+${pic ? heroPhoto(...pic.hero) : ""}
 ${sections.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
+${ribbon}
+${picks}
 <a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>
 <h2>${esc(pg.group)}에 쓰는 다른 글귀</h2>
 <div class="jump" style="margin-top:10px">${others}</div>
