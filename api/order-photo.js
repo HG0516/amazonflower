@@ -291,6 +291,8 @@ export default async function handler(req, res) {
   const path = `${oid}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.jpg`;
   let uploadResponse;
   let warn = null;
+  // 재촬영 검사·저장과 동시에 돌린다(기다리는 시간을 늘리지 않게).
+  const ribbonCheck = checkRibbon(decoded.buf, supabaseUrl, serviceKey, oid).catch(() => null);
   try {
     [uploadResponse, warn] = await Promise.all([
       fetch(`${supabaseUrl}/storage/v1/object/${BUCKET}/${encodeURI(path)}`, {
@@ -372,6 +374,10 @@ export default async function handler(req, res) {
     return res.status(409).json({ error: "환불 절차가 시작되어 고객에게 배송완료 문자를 보내지 않았습니다." });
   }
 
+  // 리본 글자가 주문과 달라 보이면 사장님께만 알린다(11/30 형구 "카톡 강화"). 사진 연결·손님 알림은 막지 않는다.
+  const rib = await ribbonCheck;
+  if (rib && rib.mismatch) await sendTelegram(ribbonWarnText(oid, rib)).catch(() => {});
+
   if (oldObjectPath && oldObjectPath !== path) {
     const removed = await deleteObject(supabaseUrl, serviceKey, oldObjectPath);
     if (!removed) await sendTelegram(`⚠️ 교체 전 배송사진 정리 실패 — 주문 ${oid}`).catch(() => {});
@@ -441,6 +447,41 @@ async function sendTelegram(text) {
 }
 
 /** 취향이 아니라 현장에서 바로 다시 찍어야 할 명백한 문제만 찾는다. */
+// ── 리본 글자 대조(11/30) ──
+// 배송 사진의 리본 글자를 AI 가 읽어 주문서의 리본(보내는 분·문구)과 견준다. 오타·다른 이름이면 텔레그램으로 알린다.
+// 리본이 없는 주문(꽃다발 등), 리본이 안 보이는 사진, AI 실패는 조용히 건너뛴다. 띄어쓰기·한자 병기·○○ 표기 차이는 같은 것으로 본다.
+async function loadRibbon(supabaseUrl, serviceKey, oid) {
+  const r = await fetch(`${supabaseUrl}/rest/v1/orders?order_id=eq.${encodeURIComponent(oid)}&select=ribbon,ribbon_text,ribbon_sender&limit=1`,
+    { headers: serviceHeaders(serviceKey) });
+  if (!r.ok) return null;
+  const row = (await r.json().catch(() => []))[0] || {};
+  const words = String(row.ribbon_text || "").trim(), who = String(row.ribbon_sender || "").trim(), whole = String(row.ribbon || "").trim();
+  return words || who || whole ? { words, who, whole } : null;
+}
+export async function checkRibbon(buf, supabaseUrl, serviceKey, oid, { ask = askClaude, load = loadRibbon } = {}) {
+  const want = await load(supabaseUrl, serviceKey, oid);
+  if (!want) return null;
+  const order = [want.who && `보내는 분: ${want.who}`, want.words && `문구: ${want.words}`, !want.who && !want.words && want.whole && `리본: ${want.whole}`].filter(Boolean).join("\n");
+  const r = await ask({
+    maxTokens: 250, timeoutMs: 9000,
+    system: "너는 화환 배송 사진의 리본 글자를 주문서와 견준다. 사진 속 리본 두 줄을 읽고 주문서와 다른 글자가 있는지만 본다.\n"
+      + "같은 것으로 볼 것: 띄어쓰기, 한자와 한글 병기(謹弔·근조), 괄호 읽기, 줄바꿈, 꽃집 이름(꽃안부드림 등)이 더 있는 것.\n"
+      + "다른 것: 이름 글자가 다름, 직함·회사명이 빠지거나 다름, 문구가 다른 말.\n"
+      + '리본이 안 보이거나 읽을 수 없으면 {"seen":false}. 읽었으면 {"seen":true,"read":"사진 속 리본 글자","mismatch":true|false,"diff":"다른 곳 한 줄(같으면 빈 문자열)"} JSON만.',
+    content: [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: buf.toString("base64") } },
+      { type: "text", text: `주문서 리본\n${order}` },
+    ],
+  });
+  if (!r.ok) return null;
+  const j = extractJson(r.text);
+  if (!j || j.seen !== true) return null;
+  return { mismatch: j.mismatch === true, read: String(j.read || "").slice(0, 120), diff: String(j.diff || "").slice(0, 160), order };
+}
+export function ribbonWarnText(oid, rib) {
+  return `🎗 리본 글자 확인 필요 — 주문 ${oid}\n주문서: ${rib.order.replace(/\n/g, " · ")}\n사진: ${rib.read}${rib.diff ? `\n다른 곳: ${rib.diff}` : ""}\n맞으면 그냥 두셔도 돼요.`;
+}
+
 async function inspectPhoto(buf) {
   const response = await askClaude({
     maxTokens: 200,

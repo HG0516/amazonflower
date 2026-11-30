@@ -268,7 +268,16 @@ export default async function handler(req, res) {
           { buttons: usec ? [[{ text: "↩️ 잘못됐으면 되돌리기", url: `${ORIGIN}/api/order-confirm?id=${encodeURIComponent(o.order_id)}&mode=${dlv ? "undod" : "undo"}&t=${undoToken(usec, o.order_id, dlv ? "undod" : "undo")}` }]] : null }
         );
       }
-      return res.status(200).json({ ok: out.ok, reason: out.reason || null, matched: out.matched || 0, orderId: out.ok ? out.order.order_id : null });
+      // 배송완료면 카톡 감시가 그 배송 사진을 바로 올릴 수 있게, 이 주문 하나에만 30분 쓰는 기사 링크 열쇠를 준다(11/30).
+      // 올리면 사이트의 배송 사진 흐름 그대로: 재촬영 검사 → 손님 도착 사진 링크(알림톡·문자·직접 전달) → 후보함.
+      let upload = null;
+      if (out.ok && dlv) {
+        const sec = getPhotoUploadSecret();
+        const exp = Math.floor(Date.now() / 1000) + 1800;
+        const tok = sec ? signUploadToken(out.order.order_id, exp, sec) : "";
+        if (tok) upload = { orderId: out.order.order_id, expiresAt: exp, token: tok };
+      }
+      return res.status(200).json({ ok: out.ok, reason: out.reason || null, matched: out.matched || 0, orderId: out.ok ? out.order.order_id : null, ...(upload ? { upload } : {}) });
     }
     const sent = await notifyChange(text, { noTag: body.paste === true });
     return res.status(sent ? 200 : 502).json({ ok: sent });
