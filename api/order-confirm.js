@@ -141,23 +141,25 @@ export default async function handler(req, res) {
 
   // ── 발주 완료 되돌리기(11/30) — 카톡 발주방을 보고 자동으로 처리한 것이 틀렸을 때. ──
   // GET 은 확인 화면만 보여 준다(텔레그램 미리보기가 주소를 열어도 바뀌지 않게). 버튼을 눌러야(POST) ordered → new.
-  if (mode === "undo") {
-    if (!safeEq(t, undoToken(secret, id))) return page(res, false, "링크가 유효하지 않습니다.", "버튼을 다시 확인해주세요.");
+  // undod = 배송완료 되돌리기(delivered → ordered). 배송 사진이 이미 올라간(손님에게 문자가 나간) 주문은 되돌리지 않는다.
+  if (mode === "undo" || mode === "undod") {
+    const dlv = mode === "undod";
+    if (!safeEq(t, undoToken(secret, id, mode))) return page(res, false, "링크가 유효하지 않습니다.", "버튼을 다시 확인해주세요.");
     if (req.method !== "POST") {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Referrer-Policy", "no-referrer"); res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Robots-Tag", "noindex");
       return res.status(200).send(
         `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">`
-        + `<title>발주 완료 되돌리기 — 꽃안부</title></head>`
+        + `<title>되돌리기 — 꽃안부</title></head>`
         + `<body style="font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;background:#f7f4ee;color:#1f1d18;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;margin:0;">`
         + `<div style="max-width:340px;width:100%;"><div style="font-size:52px;">↩️</div>`
-        + `<h2 style="margin:14px 0 6px;font-size:20px;">발주 완료를 되돌릴까요?</h2>`
-        + `<p style="color:#5a564d;font-size:14px;">아직 발주 전으로 바꿉니다. 마감 경고가 다시 옵니다.<br><span style="color:#9e9a8f;font-size:12px;">${id.replace(/[^A-Za-z0-9-]/g, "")}</span></p>`
+        + `<h2 style="margin:14px 0 6px;font-size:20px;">${dlv ? "배송완료를 되돌릴까요?" : "발주 완료를 되돌릴까요?"}</h2>`
+        + `<p style="color:#5a564d;font-size:14px;">${dlv ? "발주 완료(배송 전)로 바꿉니다." : "아직 발주 전으로 바꿉니다. 마감 경고가 다시 옵니다."}<br><span style="color:#9e9a8f;font-size:12px;">${id.replace(/[^A-Za-z0-9-]/g, "")}</span></p>`
         + `<button id="go" style="width:100%;margin-top:12px;padding:15px;border:none;border-radius:12px;background:#1f4733;color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;">되돌리기</button>`
         + `<div id="out" style="margin-top:14px;font-size:14px;color:#5a564d;min-height:20px;"></div></div>`
         + `<script>document.getElementById("go").onclick=async function(){this.disabled=true;this.textContent="처리 중...";var out=document.getElementById("out");`
         + `try{var r=await fetch(location.href,{method:"POST"});var d=await r.json();`
-        + `if(d.ok){this.textContent="↩️ 되돌렸어요";out.textContent="발주 전으로 바꾸고 단톡방에도 알렸어요.";}`
+        + `if(d.ok){this.textContent="↩️ 되돌렸어요";out.textContent="되돌리고 단톡방에도 알렸어요.";}`
         + `else{this.disabled=false;this.textContent="되돌리기";out.style.color="#b3261e";out.textContent=d.error||"실패했어요. 다시 시도해주세요.";}`
         + `}catch(e){this.disabled=false;this.textContent="되돌리기";out.style.color="#b3261e";out.textContent="네트워크 오류 — 다시 시도해주세요.";}};</scr` + `ipt></body></html>`
       );
@@ -165,16 +167,17 @@ export default async function handler(req, res) {
     const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!SU || !SK) return res.status(503).json({ ok: false, error: "서버 설정 오류" });
     const h = { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json", Prefer: "return=representation" };
-    const q = `${SU}/rest/v1/orders?order_id=eq.${encodeURIComponent(id)}&status=eq.ordered&cancel_requested_at=is.null`;
+    const q = `${SU}/rest/v1/orders?order_id=eq.${encodeURIComponent(id)}&cancel_requested_at=is.null`
+      + (dlv ? "&status=eq.delivered&completed_photo=is.null" : "&status=eq.ordered");
     try {
       // 발주 완료(ordered)인 주문만 되돌린다 — 배송완료·취소된 주문은 건드리지 않는다.
-      let r = await fetch(q, { method: "PATCH", headers: h, body: JSON.stringify({ status: "new", ordered_at: null, alerted_at: null }) });
-      if (!r.ok) r = await fetch(q, { method: "PATCH", headers: h, body: JSON.stringify({ status: "new" }) });   // ordered_at 칸이 없을 수 있음
+      let r = await fetch(q, { method: "PATCH", headers: h, body: JSON.stringify(dlv ? { status: "ordered", completed_at: null } : { status: "new", ordered_at: null, alerted_at: null }) });
+      if (!r.ok && !dlv) r = await fetch(q, { method: "PATCH", headers: h, body: JSON.stringify({ status: "new" }) });   // ordered_at 칸이 없을 수 있음
       if (!r.ok) return res.status(502).json({ ok: false, error: "저장하지 못했어요. 잠시 후 다시 시도해주세요." });
       const rows = (await r.json().catch(() => [])) || [];
-      if (!rows.length) return res.status(409).json({ ok: false, error: "이미 되돌렸거나, 배송완료·취소된 주문이라 되돌릴 수 없어요." });
+      if (!rows.length) return res.status(409).json({ ok: false, error: dlv ? "이미 되돌렸거나, 배송 사진이 올라갔거나 취소된 주문이라 되돌릴 수 없어요." : "이미 되돌렸거나, 배송완료·취소된 주문이라 되돌릴 수 없어요." });
       const o = rows[0];
-      await sendTelegram(`↩️ 접수(발주 전)로 되돌림 — ${kstHm()}\n${o.product_label || o.product_code || "주문"}${o.recipient_name ? ` · 받는분 ${o.recipient_name}` : ""}\n${id}`);
+      await sendTelegram(`↩️ ${dlv ? "배송완료를 되돌림(발주 완료로)" : "접수(발주 전)로 되돌림"} — ${kstHm()}\n${o.product_label || o.product_code || "주문"}${o.recipient_name ? ` · 받는분 ${o.recipient_name}` : ""}\n${id}`);
       return res.status(200).json({ ok: true });
     } catch (e) {
       return res.status(500).json({ ok: false, error: "오류가 발생했습니다." });

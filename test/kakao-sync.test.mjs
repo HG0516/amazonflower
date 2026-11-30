@@ -1,7 +1,7 @@
 // 카톡 발주 글 ↔ 사이트 주문(lib/kakao-sync.mjs) — 가짜 Supabase 로. 실제 네트워크로 나가지 않는다.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { markOrderedFromKakao, parseDispatchText, sameOrder, undoToken } from "../lib/kakao-sync.mjs";
+import { markDeliveredFromKakao, markOrderedFromKakao, parseDispatchText, sameOrder, undoToken } from "../lib/kakao-sync.mjs";
 
 const TEXT = ["축하 보통", "11월 28일(토) 오전중 · 행사 14:00", "받는 분ㆍ박○양", "장소ㆍ○○체육센터 로비", "주소ㆍ전남 강진군 ○○로 86-10",
   "받는 분 연락처ㆍ010-1234-5678", "리본ㆍ축 100주년기념음악회", "보내는 분ㆍ○○무형유산 조○안"].join("\n");
@@ -10,9 +10,10 @@ function fake(orders) {
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null });
-    if ((init.method || "GET") === "GET") return res(orders.filter((o) => o.status === "new" && !o.cancel_requested_at));
+    const allow = /status=in\.\(new,ordered\)/.test(String(url)) ? ["new", "ordered"] : ["new"];
+    if ((init.method || "GET") === "GET") return res(orders.filter((o) => allow.includes(o.status) && !o.cancel_requested_at));
     const id = decodeURIComponent(String(url).match(/order_id=eq\.([^&]+)/)[1]);
-    const o = orders.find((x) => x.order_id === id && x.status === "new" && !x.cancel_requested_at);
+    const o = orders.find((x) => x.order_id === id && allow.includes(x.status) && !x.cancel_requested_at);
     if (!o) return res([]);
     Object.assign(o, JSON.parse(init.body)); return res([o]);
   };
@@ -72,4 +73,19 @@ test("사이트 발주 글이 아니면(받는 분 줄 없음) 조회도 하지 
 test("되돌리기 토큰은 주문마다 다르고 발주 완료 토큰과 섞이지 않는다", () => {
   assert.equal(undoToken("s", "A").length, 20);
   assert.notEqual(undoToken("s", "A"), undoToken("s", "B"));
+  assert.notEqual(undoToken("s", "A"), undoToken("s", "A", "undod"), "발주 되돌리기 링크로 배송완료를 되돌릴 수 없다");
+});
+
+test("배송완료: 발주 전·발주 완료 주문 중 딱 하나 맞을 때만, 취소·환불 중은 그대로", async () => {
+  for (const st of ["new", "ordered"]) {
+    const db = [order({ status: st })]; const f = fake(db);
+    const out = await markDeliveredFromKakao({ ...base, text: TEXT, fetchImpl: f.fetchImpl });
+    assert.equal(out.ok, true); assert.equal(db[0].status, "delivered"); assert.equal(db[0].completed_at, "2026-11-30T03:00:00.000Z");
+  }
+  for (const over of [{ status: "delivered" }, { status: "canceled" }, { status: "ordered", cancel_requested_at: "2026-11-30T00:00:00Z" }]) {
+    const db = [order(over)]; const f = fake(db);
+    assert.equal((await markDeliveredFromKakao({ ...base, text: TEXT, fetchImpl: f.fetchImpl })).ok, false); assert.equal(db[0].status, over.status);
+  }
+  const f = fake([order(), order({ order_id: "AF20261128-CCC333", status: "ordered" })]);
+  assert.deepEqual(await markDeliveredFromKakao({ ...base, text: TEXT, fetchImpl: f.fetchImpl }), { ok: false, reason: "many", matched: 2 });
 });
