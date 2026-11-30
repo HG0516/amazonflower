@@ -151,6 +151,7 @@ const idx = head("전국 장례식장 근조화환 보내기 | 꽃안부", `전�
 <div class="top"><a href="/">꽃안부</a><a href="tel:1577-2286">전화 1577-2286</a></div>
 <h1>전국 장례식장 근조화환</h1>
 <p class="lead">장례식장을 고르면 주소가 채워진 주문서로 가요. ${won(from)}부터예요.</p>
+<figure class="pg-pic" style="margin:14px 0 6px;"><img src="/photos/pages/funeral-hall-door.jpg" alt="장례식장 빈소 앞에 놓인 근조화환" width="1080" height="810" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;border-radius:12px"></figure>
 ${sidos.map((s) => `<h2>${esc(s)}</h2><div class="near">${bySido[s].sort((a, b) => (a.gu + a.n).localeCompare(b.gu + b.n, "ko")).map((h) => `<a href="/funeral/${encodeURIComponent(h.slug)}">${esc(h.n)}</a>`).join("")}</div>`).join("\n")}
 <p class="foot">장례식장 정보: ${esc(SRC.source)}.</p>
 </div></body></html>
