@@ -216,10 +216,24 @@ export default async function handler(req, res) {
   // 잘못 맞았을 때를 위해 회신에 되돌리기 버튼을 단다. 같은 비밀값, 주문 상태 new→ordered 한 가지만.
   // delivered(11/30): 배송 사진까지 카톡에서 확인된 주문을 배송완료로. 손님에게 문자는 안 나간다. 되돌리기 버튼 같이.
   // confirm(11/30): 짝이 추측일 때는 바꾸지 않고, 카톡 배송 사진과 사이트 주문을 나란히 보여 주며 묻는다. 버튼을 눌러야 배송완료.
-  if (body.resource === "kakao" && ["alert", "ordered", "delivered", "confirm"].includes(body.action)) {
+  if (body.resource === "kakao" && ["alert", "ordered", "delivered", "confirm", "sources"].includes(body.action)) {
     const KSECRET = process.env.KAKAO_ALERT_SECRET || "";
     if (!KSECRET || !safeEqual(String(req.headers.authorization || ""), `Bearer ${KSECRET}`)) {
       return res.status(401).json({ error: "unauthorized" });
+    }
+    // 유입 경로 숫자만(11/30 형구 "AI 노출 뭐가 효과 있었나"). 이름·전화·주소·주문번호는 내보내지 않는다. 최근 120일, 취소 뺌.
+    if (body.action === "sources") {
+      const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!SU || !SK) return res.status(503).json({ ok: false, reason: "db" });
+      const since = new Date(Date.now() - 120 * 86400000).toISOString();
+      const r = await compatFetch(`${SU}/rest/v1/orders?select=*`   // 칸이 DB 마다 조금씩 달라(옛 칸 없음) 전부 받아 아래에서 숫자 칸만 고른다
+        + `&created_at=gte.${encodeURIComponent(since)}&order=created_at.asc&limit=2000`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } }).catch(() => null);
+      if (!r || !r.ok) return res.status(502).json({ ok: false, reason: "db" });
+      const rows = (await r.json().catch(() => [])).filter((o) => o && o.status !== "canceled").map((o) => ({
+        day: String(o.created_at || "").slice(0, 10), status: o.status || "", src: o.utm_source || "", medium: o.utm_medium || "", campaign: o.utm_campaign || "",
+        asked: o.referral_source || "", kind: o.category || o.order_type || "", pc: o.product_code || "", won: Number(o.paid_amount || o.amount) || 0,
+      }));
+      return res.status(200).json({ ok: true, rows });
     }
     const text = String(body.text || "").slice(0, 3500).trim();
     if (!text) return res.status(400).json({ error: "text 없음" });
