@@ -1,0 +1,57 @@
+// 새 회원 알림(lib/signup-alert.mjs): 처음엔 기준만, 그 뒤 새 가입만 한 통, 이름·이메일은 안 보낸다, 못 보내면 기준 그대로.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runSignupAlert, signupText } from "../lib/signup-alert.mjs";
+
+const SU = "https://db.example.test";
+const env = { TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "c" };
+const NOW = Date.parse("2026-12-03T03:00:00Z");
+const u = (iso, provider, extra = {}) => ({ created_at: iso, email: "secret@example.com", app_metadata: { provider }, user_metadata: { name: "홍길동" }, ...extra });
+
+function fake({ state, users, tgOk = true }) {
+  const log = { saved: [], tg: [] };
+  const fetchImpl = async (url, init = {}) => {
+    if (url.endsWith("/state/signup-alert.json") && (init.method || "GET") === "GET") return state ? Response.json(state) : new Response("", { status: 404 });
+    if (url.endsWith("/state/signup-alert.json")) { log.saved.push(JSON.parse(init.body)); return new Response("{}"); }
+    if (url.includes("/auth/v1/admin/users")) return Response.json({ users });
+    if (url.startsWith("https://api.telegram.org/")) { log.tg.push(JSON.parse(init.body)); return new Response("{}", { status: tgOk ? 200 : 500 }); }
+    throw new Error("unexpected " + url);
+  };
+  return { fetchImpl, log };
+}
+
+test("처음 돌 때는 기준만 잡고 보내지 않는다", async () => {
+  const f = fake({ state: null, users: [u("2026-12-01T00:00:00Z", "kakao")] });
+  const r = await runSignupAlert({ supabaseUrl: SU, serviceKey: "k", env, fetchImpl: f.fetchImpl, now: NOW });
+  assert.equal(r.first, true);
+  assert.equal(f.log.tg.length, 0);
+  assert.equal(f.log.saved[0].last, "2026-12-03T03:00:00.000Z");
+});
+
+test("지난번 뒤 가입만, 가입 방법·시각·전체 수로 소리 없이 한 통. 이름·이메일은 없다", async () => {
+  const f = fake({ state: { last: "2026-12-03T02:30:00Z" }, users: [u("2026-12-03T02:00:00Z", "kakao"), u("2026-12-03T02:40:00Z", "kakao"), u("2026-12-03T02:50:00Z", "", { user_metadata: { provider: "naver" } })] });
+  const r = await runSignupAlert({ supabaseUrl: SU, serviceKey: "k", env, fetchImpl: f.fetchImpl, now: NOW });
+  assert.equal(r.count, 2);
+  assert.equal(f.log.tg.length, 1);
+  assert.equal(f.log.tg[0].disable_notification, true);
+  const t = f.log.tg[0].text;
+  assert.match(t, /🙋 새 회원 · 카카오 가입 · 12\/03 11:40 · 전체 3명/);
+  assert.match(t, /🙋 새 회원 · 네이버 가입 · 12\/03 11:50 · 전체 3명/);
+  assert.ok(!/secret@|홍길동/.test(t));
+  assert.equal(f.log.saved.length, 1);
+});
+
+test("새 가입이 없으면 보내지 않고, 못 보냈으면 기준을 안 옮긴다", async () => {
+  const none = fake({ state: { last: "2026-12-03T02:30:00Z" }, users: [u("2026-12-01T00:00:00Z", "kakao")] });
+  await runSignupAlert({ supabaseUrl: SU, serviceKey: "k", env, fetchImpl: none.fetchImpl, now: NOW });
+  assert.equal(none.log.tg.length, 0);
+  const fail = fake({ state: { last: "2026-12-03T02:30:00Z" }, users: [u("2026-12-03T02:40:00Z", "kakao")], tgOk: false });
+  const r = await runSignupAlert({ supabaseUrl: SU, serviceKey: "k", env, fetchImpl: fail.fetchImpl, now: NOW });
+  assert.equal(r.ok, false);
+  assert.equal(fail.log.saved.length, 0);
+});
+
+test("한꺼번에 여섯 명 넘으면 한 줄로 줄인다", () => {
+  const many = Array.from({ length: 6 }, (_, i) => u(`2026-12-03T02:4${i}:00Z`, "kakao"));
+  assert.equal(signupText(many, 40), "🙋 새 회원 6명 · 전체 40명");
+});

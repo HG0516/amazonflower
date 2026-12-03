@@ -27,6 +27,7 @@ import { cleanupExpiredCards } from "../lib/cards.mjs";
 import { pointsMode, reconcilePoints } from "../lib/points.mjs";
 import { dailyNumbersSection, weeklyNumbersSection } from "../lib/daily-numbers.mjs";
 import { compatFetch } from "../lib/schema-compat.mjs";
+import { runSignupAlert } from "../lib/signup-alert.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 조회가 깨지지 않게(lib/schema-compat.mjs).
 // 이 파일 안의 fetch 는 전부 이걸 거친다. orders 가 아닌 요청은 그대로 통과.
@@ -847,6 +848,11 @@ export default async function handler(req, res) {
     console.error("deposit reconcile:", e && e.message);
     deposits = { error: "deposit_reconcile_failed" };
   }
+
+  // 새 회원 알림(12/3): 지난번 점검 뒤 가입한 사람을 소리 없이 한 통. 실패해도 마감 경고는 계속.
+  let signups = null;
+  try { signups = await runSignupAlert({ supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY }); }
+  catch (e) { console.error("signup alert:", e && e.message); signups = { error: "signup_alert_failed" }; }
 
   // 무료 부고장·청첩장: 기간 지난 카드의 내용·조문 글 지우기(개인정보). 실패해도 마감 경고는 계속.
   let cards = null;
