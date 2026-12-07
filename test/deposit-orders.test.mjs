@@ -377,7 +377,7 @@ test("관리자 상태 변경은 입금 대기·기한만료 주문을 준비중
     const res = mockResponse();
     await admin(adminReq({ action: "status", orderId: row.order_id, status: "ordered" }), res);
     assert.equal(res.statusCode, 409);
-    assert.match(decodeURIComponent(patches[0].search), /status=not\.in\.\(canceled,awaiting_deposit,expired,gift_wait\)/);
+    assert.equal(patches.length, 0);   // 지금 상태를 먼저 읽고 막는다(lib/order-status.mjs)
   }));
 
 test("관리자 환불은 가상계좌 결제를 사이트에서 처리하지 않는다(환불 계좌 필요)", { concurrency: false },
