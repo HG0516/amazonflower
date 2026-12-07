@@ -32,6 +32,7 @@ const fetch = compatFetch;
 
 import { PHOTO_UPLOAD_TTL_SECONDS, getPhotoUploadSecret, signUploadToken } from "../lib/photo-access.mjs";
 import { opsStatus, setupStatus } from "../lib/setup-status.mjs";
+import { checkMove } from "../lib/order-status.mjs";
 import { adminShops } from "../lib/dispatch.mjs";
 import { sendTransactionalText } from "../lib/solapi.mjs";
 import {
@@ -853,14 +854,20 @@ export default async function handler(req, res) {
       if (status === "ordered") patch.ordered_at = nowIso;
       if (status === "delivered" && !body.keepCompletedAt) patch.completed_at = nowIso;
       // 취소(환불)된 주문은 상태 변경 불가 — 환불 주문이 활성 주문으로 부활하는 사고 방지
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?order_id=eq.${encodeURIComponent(orderId)}&status=not.in.(canceled,${AWAITING},${EXPIRED},gift_wait)&cancel_requested_at=is.null`, {
+      // 정해진 길로만(lib/order-status.mjs): 지금 상태를 읽고 검사한 뒤, 그 사이 바뀌지 않았을 때만 바꾼다.
+      const cr = await fetch(`${SUPABASE_URL}/rest/v1/orders?order_id=eq.${encodeURIComponent(orderId)}&select=status,completed_photo,cancel_requested_at&limit=1`, { headers: sb });
+      if (!cr.ok) { console.error("order status read fail", cr.status); return res.status(502).json({ error: "상태 변경에 실패했습니다." }); }
+      const cur = ((await cr.json().catch(() => [])) || [])[0] || null;
+      const move = checkMove(cur, status);
+      if (!move.ok) return res.status(move.code).json({ error: move.error });
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?order_id=eq.${encodeURIComponent(orderId)}&status=eq.${encodeURIComponent(cur.status)}&cancel_requested_at=is.null`, {
         method: "PATCH",
         headers: { ...sb, "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify(patch),
       });
       if (!r.ok) { console.error("order status fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "상태 변경에 실패했습니다." }); }
       const updated = await r.json().catch(() => []);
-      if (!Array.isArray(updated) || !updated.length) return res.status(409).json({ error: "취소되었거나 환불 처리 중인 주문이라 상태를 바꿀 수 없어요. 입금 대기 주문이면 '입금 확인'을 먼저 눌러주세요. 선물 주문은 받는 분이 주소를 넣어야 바뀌어요." });
+      if (!Array.isArray(updated) || !updated.length) return res.status(409).json({ error: "그 사이 다른 곳에서 상태가 바뀌었어요. 새로고침 후 다시 눌러주세요." });
       // 텔레그램 버튼(order-confirm.js)으로 처리하면 방에 회신이 가는데, 관리 화면에서 바꾸면
       // 아무 흔적이 없어 나머지 두 분은 모른다 → 같은 문구로 맞춰준다(중복 발주 방지).
       const o = updated[0] || {};

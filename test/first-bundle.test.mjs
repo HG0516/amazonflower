@@ -1080,7 +1080,7 @@ test("refund-pending orders cannot be reactivated from admin or the Telegram ord
     }, telegramRes);
     assert.equal(telegramRes.statusCode, 400);
     assert.match(String(telegramRes.body), /환불 처리 중인 주문/);
-    assert.equal(statusPatchCalls, 2);
+    assert.equal(statusPatchCalls, 1);   // 관리 화면은 읽어서 먼저 막아 PATCH 를 안 보낸다
   } finally {
     globalThis.fetch = oldFetch;
     restoreEnv(oldEnv);
@@ -1108,6 +1108,9 @@ test("reopening an ordered job clears the old deadline-alert marker", { concurre
       if (url.pathname === "/rest/v1/orders" && method === "PATCH") {
         patched = JSON.parse(options.body);
         return Response.json([{ order_id: "AF-20990101-REOPEN", product_label: "축하화환", ...patched }]);
+      }
+      if (url.pathname === "/rest/v1/orders" && method === "GET") {
+        return Response.json([{ status: "ordered", completed_photo: null, cancel_requested_at: null }]);
       }
       if (url.pathname === "/rest/v1/admin_audit_logs" && method === "POST") return new Response("", { status: 201 });
       throw new Error(`unexpected fetch ${method} ${url}`);
