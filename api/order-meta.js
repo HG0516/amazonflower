@@ -10,6 +10,7 @@ import { publicSetup, kakaoShareKey } from "../lib/setup-status.mjs";
 import { handleGiftGet, handleGiftPost, handleGiftSenderGet, handleGiftSenderPost } from "../lib/gift.mjs";
 import { handleShopGet, handleShopOwner } from "../lib/shops.mjs";
 import { handleShopDispatch } from "../lib/dispatch.mjs";
+import { handleOrderFind } from "../lib/order-find.mjs";
 // 6) 꽃집 페이지(11/5) — GET ?shop=<slug> (손님 화면 내용), POST {type:"shop-owner", action} (사장님 저장·사진).
 // 3) 무료 부고장·청첩장 정식판(10/6) — GET ?card=<id> (짧은 링크 /c/<id> 미리보기·내용), POST {type:"card"} (만들기·고치기·조문 글).
 
@@ -233,6 +234,12 @@ export default async function handler(req, res) {
     const out = await handleShopDispatch(req, body, process.env, { notify }).catch((e) => { console.error("shop dispatch", e && e.message); return { status: 503, json: { error: "잠시 후 다시 시도해 주세요." } }; });
     res.setHeader("Cache-Control", "no-store");
     return res.status(out.status).json(out.json);
+  }
+  // ── 주문번호 없이 찾기(12/8) — 휴대폰 번호 전체 + 주문하신 분 이름 → 최근 주문 목록. lib/order-find.mjs ──
+  if (body.type === "order-find") {
+    const out = await handleOrderFind(body, req).catch((e) => { console.error("order-find", e && e.message); return { status: 503, body: { error: "잠시 후 다시 찾아 주세요." } }; });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(out.status).json(out.body);
   }
   if (body.type === "card") {
     const out = await handleCardPost(body, req).catch((e) => { console.error("card post", e && e.message); return { status: 503, body: { error: "잠시 후 다시 시도해 주세요.", fallback: true } }; });

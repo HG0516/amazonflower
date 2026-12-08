@@ -1300,17 +1300,17 @@
 
     <!-- 개인이 기본. 법인(계산서)은 필요한 사람만 펼치게 — 개인 손님이 고민할 선택지를 줄인다. -->
     <details class="af-fold" id="buyerFold" style="margin-bottom:12px;" ontoggle="if(!this.open)selBuyer('personal')">
-      <summary>법인·단체: 계산서 받기 · 견적서 출력</summary>
+      <summary>법인·단체 주문 · 견적서 출력</summary>
       <!-- 견적서 출력(아버지 비교표 10/5 4번) — 법인·단체 품의용. 새 탭에서 인쇄·PDF 저장. 개인 손님 칸을 줄이려고 이 접힘 안으로(10/26). -->
       <button type="button" class="quote-btn" onclick="afOpenQuote()" style="margin-top:0;">견적서 출력 <span>법인·단체 품의용 · PDF 저장</span></button>
       <div class="buyer-tabs" style="margin-top:10px;">
         <div class="buyer-tab on" id="buyerPersonal" onclick="selBuyer('personal')">개인</div>
-        <div class="buyer-tab" id="buyerCorp" onclick="selBuyer('corp')">법인 · 계산서</div>
+        <div class="buyer-tab" id="buyerCorp" onclick="selBuyer('corp')">법인 · 단체</div>
       </div>
     </details>
 
     <div class="corp-box hidden" id="corpBox">
-      <div class="corp-note">계산서를 받으실 사업자 정보를 적어 주세요. 계산서는 (주)아마존 명의로 발행됩니다. 정기 거래처로 등록하시면 다음부터는 링크만 보내셔도 됩니다 (전화 1577-2286).</div>
+      <div class="corp-note" id="corpNote">사업자 정보를 적어 주세요. 정기 거래처로 등록하시면 다음부터는 링크만 보내셔도 됩니다 (전화 1577-2286).</div>
       <div class="hidden" id="corpPrefillNote" style="font-size:var(--fs-caption);color:var(--accent-deep);font-weight:600;margin:8px 0 2px;">✓ 지난 주문의 사업자 정보를 불러왔어요. 바뀐 게 있으면 고쳐 주세요.</div>
       <label class="fl">상호 (회사명) <span class="required-mark">(필수)</span> <span class="fl-sub">회사명을 치면 사업자번호를 찾아 드려요</span></label>
       <input type="text" id="corpName" autocomplete="organization" enterkeyhint="next" placeholder="예) (주)KCC · 삼성전자 인사총무팀" oninput="clearErr(this);corpSearchInput(this)" />
@@ -1318,7 +1318,7 @@
       <label class="fl">사업자등록번호 <span class="required-mark">(필수)</span> <span class="fl-sub">숫자만 누르셔도 돼요</span></label>
       <input type="text" id="corpRegNo" placeholder="000-00-00000" inputmode="numeric" maxlength="12" enterkeyhint="next" oninput="formatBizNo(this);clearErr(this)" />
       <div id="bizStatusNote" class="hidden" style="font-size:var(--fs-caption);font-weight:600;margin:6px 0 2px;"></div>
-      <label class="fl">담당자 이메일 <span class="required-mark">(필수)</span> <span class="fl-sub">계산서를 받으실 주소예요</span></label>
+      <label class="fl">담당자 이메일 <span class="required-mark">(필수)</span> <span class="fl-sub" id="corpEmailSub">계산서를 받으실 주소예요</span></label>
       <input type="email" id="corpEmail" autocomplete="email" enterkeyhint="done" placeholder="name@company.com" inputmode="email" oninput="clearErr(this)" />
       <!-- 계산서 발행에 꼭 필요한 건 상호·사업자번호·이메일 셋뿐이다. 대표자·사업장주소는
            칸이 보이면 채워야 하는 줄 알고 붙잡히시는 분이 많아 접어둔다(값이 있으면 자동으로 펼침). -->
@@ -1416,7 +1416,7 @@
     <div class="paychips center" data-paychips="pays" aria-label="간편결제"><i class="pc pc-naver">네이버페이</i><i class="pc pc-kakao">카카오페이</i><i class="pc pc-toss">토스페이</i></div>
     <div class="err hidden" id="payErr"></div>
     <div class="notice" id="payNotice">결제가 끝나면 사장님이 주문을 확인하고 준비해요. 꽃이 닿으면 도착 사진을 적어 주신 번호로 보내 드려요.</div>
-    <div class="notice hidden" id="corpNotice">생화는 <b>면세 품목</b>이라 계산서로 발행됩니다. 주문 확인 후 영업일 기준 1~2일 내에 입력하신 이메일로 보내 드려요.</div>
+    <div class="notice hidden" id="corpNotice"></div>
   </section>
 
   <!-- 법인(B2B): 개인 동선엔 접힘 한 줄, 총무팀은 탭 한 번. 주문 모드에선 home-sect로 숨김. 푸터 '법인·단체 주문'이 /#corporate 로 연결 -->
@@ -3494,7 +3494,20 @@ function afPickMethod(m){
   var pb=document.getElementById("payBtn"); if(pb && !pb.disabled) pb.textContent = AF_PM_BTN[m]||AF_PM_BTN.card;
   var dn=document.getElementById("depositorName"); if(m==="bank" && dn && !dn.value) dn.value = (document.getElementById("senderName")||{}).value || "";
   afShowTotal();   // 무통장이면 적립금 칸을 숨긴다
+  afCorpCopy();
   try{ updateBuyBar(); }catch(_){}   // 아래 고정 버튼 글(결제하기·주문하기…)
+}
+// 법인 안내는 결제 방법을 따라간다(12/8). 카드·간편결제는 카드 영수증이 증빙이라 계산서가 따로 나가지 않는다.
+// 예전엔 카드로 결제해도 '계산서를 이메일로 보내 드려요'가 떠서 법인 손님이 계산서를 기다렸다.
+function afCardPaid(p){ var m=String((p&&p.method)||""); return !/계좌이체|가상계좌|TRANSFER|VIRTUAL|MANUAL_BANK|BANK/.test(m) && !(p&&p.virtualAccount); }
+function afCorpCopy(){
+  var card = afPayMethod==="card";
+  var n=document.getElementById("corpNotice");
+  if(n) n.innerHTML = card
+    ? '카드로 결제하시면 <b>카드 영수증</b>이 증빙이 되어 계산서는 따로 나가지 않아요. 계산서가 꼭 필요하시면 1577-2286 으로 전화 주세요.'
+    : '생화는 <b>면세 품목</b>이라 계산서로 발행됩니다. 입금 확인 후 영업일 기준 1~2일 내에 적어 주신 이메일로 보내 드려요.';
+  var e=document.getElementById("corpEmailSub");
+  if(e) e.textContent = card ? "주문 관련 연락을 받으실 주소예요" : "계산서를 받으실 주소예요";
 }
 function afCrToggle(){
   var v=(document.querySelector('input[name="crType"]:checked')||{}).value||"";
@@ -4070,11 +4083,11 @@ async function requestPay(){
     order.corpCeo=document.getElementById("corpCeo").value.trim();
     order.corpAddr=document.getElementById("corpAddr").value.trim();
     order.corpEmail=document.getElementById("corpEmail").value.trim();
-    if(!order.corpName){ markErr(document.getElementById("corpName")); return showErr(err,"계산서 발행을 위해 상호(회사명)를 입력해 주세요."); }
+    if(!order.corpName){ markErr(document.getElementById("corpName")); return showErr(err,"상호(회사명)를 입력해 주세요."); }
     if(!/^\d{3}-?\d{2}-?\d{5}$/.test(order.corpRegNo.replace(/\s/g,""))){ markErr(document.getElementById("corpRegNo")); return showErr(err,"사업자등록번호를 정확히 입력해 주세요. (예: 000-00-00000)"); }
     if(!bizNoValid(order.corpRegNo)){ markErr(document.getElementById("corpRegNo")); return showErr(err,"사업자등록번호가 올바르지 않아요. 숫자를 다시 확인해 주세요."); }
     if(bizCheckState.no===order.corpRegNo.replace(/\D/g,"") && bizCheckState.status==="미등록"){ markErr(document.getElementById("corpRegNo")); return showErr(err,"국세청에 등록되지 않은 사업자등록번호예요. 다시 확인해 주세요."); }
-    if(!order.corpEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.corpEmail)){ markErr(document.getElementById("corpEmail")); return showErr(err,"계산서를 받으실 이메일을 정확히 입력해 주세요."); }
+    if(!order.corpEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.corpEmail)){ markErr(document.getElementById("corpEmail")); return showErr(err,"담당자 이메일을 정확히 입력해 주세요."); }
     // 검증 통과한 사업자 정보는 이 기기에 저장 — 다음 주문 때 자동 채움
     try{ localStorage.setItem("af_corp", JSON.stringify({name:order.corpName,regNo:order.corpRegNo,ceo:order.corpCeo,addr:order.corpAddr,email:order.corpEmail})); }catch(_e){}
   }
@@ -4530,7 +4543,11 @@ function renderDone(data,o){
   const escrowNote = p.useEscrow ? `<div style="margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#f7f7f3;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;"><b style="color:var(--ink);">구매안전서비스(에스크로)로 결제됐어요.</b> 꽃이 도착하면 토스페이먼츠 안내에 따라 구매를 확정해 주세요. 따로 확정하지 않으셔도 며칠 뒤 자동으로 확정돼요.</div>` : "";
   // 문자를 보냈다는 사실 자체가 안심 장치다(완료 화면을 닫아도 남는 기록).
   const _sphone = String(o.senderPhone||"").replace(/[^0-9]/g,"");
-  const smsNote = _sphone ? `<div style="margin-top:10px;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;">주문 내용을 <b style="color:var(--ink);">${escapeHtml(_sphone.slice(0,3))}-****-${escapeHtml(_sphone.slice(-4))}</b> 로 문자 보내드렸어요. 도착 사진도 이 번호로 갑니다.</div>` : "";
+  // 12/8: 손님 문자는 문자 키(SOLAPI)가 있을 때만 간다. 키가 없는데 '보냈어요'라고 적어서 손님이 문자를 기다렸다.
+  // 문자가 안 가면 이 화면이 주문번호를 볼 마지막 자리라, 남겨 두시라고 적고 나중에 찾는 길을 알려 준다.
+  const _smsOn = !!(afPayCfg && afPayCfg.giftSms);
+  const smsNote = (_sphone && _smsOn) ? `<div style="margin-top:10px;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;">주문 내용을 <b style="color:var(--ink);">${escapeHtml(_sphone.slice(0,3))}-****-${escapeHtml(_sphone.slice(-4))}</b> 로 문자 보내드렸어요. 도착 사진도 이 번호로 갑니다.</div>`
+    : `<div style="margin-top:10px;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;">이 화면을 캡처해 두시면 편해요. 나중에는 <b style="color:var(--ink);">주문·배송 조회</b>에서 주문번호나 휴대폰 번호로 진행 상황과 영수증을 보실 수 있어요.</div>`;
   document.querySelector(".wrap").innerHTML=`
     <section class="card" style="text-align:center;">
       <div aria-hidden="true" style="display:flex;justify-content:center;margin-bottom:2px;"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="var(--accent-deep)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.6 2.6L16 9.4"/></svg></div>
@@ -4562,6 +4579,7 @@ function renderDone(data,o){
       </div>`:""}
       ${isCorp?`
       <div style="background:transparent;border:1px solid var(--line);border-radius:var(--radius-sm);padding:14px 16px;margin-top:12px;text-align:left;font-size:var(--fs-caption);line-height:1.8;">
+        ${(!dep && afCardPaid(p))?`<div style="color:var(--ink);margin-bottom:8px;">카드로 결제하셔서 <b>카드 영수증</b>이 증빙이 돼요. 계산서는 따로 나가지 않아요.</div>`:""}
         <div style="font-size:var(--fs-caption);letter-spacing:1px;color:var(--ink-faint);margin-bottom:4px;">다음 주문은 더 빠르게</div>
         <div style="color:var(--ink-soft);">다음 주문도 같은 사업자 정보로 빠르게 진행하실 수 있어요. 정기 거래처 등록(후불·월 정산)은 1577-2286 으로 문의해 주세요.</div>
       </div>`:""}
@@ -4576,8 +4594,7 @@ function renderDone(data,o){
       ${sameFlowerBtn}
       <button class="btn" onclick="location.href='/'" style="margin-top:10px;">처음으로</button>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft);font-size:var(--fs-caption);color:var(--ink-faint);line-height:1.7;">
-        문의 · 1577-2286 · 사장님께 직접 연락하실 수 있습니다.<br>
-        나중에 다시 보시려면 하단 <b>내 정보</b>에서 주문번호와 연락처 뒷 4자리를 넣으시면 됩니다.
+        문의 · 1577-2286 · 사장님께 직접 연락하실 수 있습니다.
       </div>
     </section>`;
 }
@@ -4590,6 +4607,7 @@ function selBuyer(type){
   document.getElementById("buyerCorp").classList.toggle("on",isCorp);
   document.getElementById("corpBox").classList.toggle("hidden",!isCorp);
   document.getElementById("corpNotice").classList.toggle("hidden",!isCorp);
+  afCorpCopy();
   // 재주문 총무팀 배려: 지난 주문에서 저장한 사업자 정보 자동 채움 (빈 칸일 때만)
   if(isCorp && !document.getElementById("corpName").value){
     try{

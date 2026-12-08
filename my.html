@@ -91,6 +91,13 @@
   .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .acts a, .acts button { flex: 1 1 140px; min-height: 50px; display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: var(--fs-sub); font-weight: 700; font-family: var(--font-body); text-decoration: none; cursor: pointer; }
   .acts .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .swap { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: none; background: none; color: var(--accent-deep); font: inherit; font-size: var(--fs-sub); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; word-break: keep-all; }
+  .found { margin-top: 18px; display: grid; gap: 8px; }
+  .found-h { font-size: var(--fs-sub); color: var(--ink-soft); }
+  .found button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+  .found b { display: block; font-size: 16px; color: var(--ink); word-break: keep-all; }
+  .found small { display: block; font-size: var(--fs-caption); color: var(--ink-soft); margin-top: 2px; }
+  .found .go { flex: none; font-size: var(--fs-sub); font-weight: 700; color: var(--accent-deep); white-space: nowrap; }
   .foot-note { margin-top: 16px; font-size: var(--fs-caption); color: var(--ink-faint); line-height: 1.7; text-align: center; word-break: keep-all; }
   .foot-note a { color: var(--accent-deep); font-weight: 700; white-space: nowrap; }
   /* 회원 주문 목록 */
@@ -204,17 +211,28 @@
     <div id="myOrders"></div>
     <div id="lookWrap">
       <h1 id="lookH">주문·배송 조회</h1>
-      <p class="sub">주문번호와 연락처 뒷 4자리를 넣으면 지금 어디까지 왔는지 보여드려요. 회원가입은 필요 없습니다.</p>
+      <p class="sub">지금 어디까지 왔는지와 영수증을 보여드려요. 회원가입은 필요 없습니다.</p>
       <div class="card" id="form">
-        <label class="fl" for="oid">주문번호 <span class="hint">— 주문 후 받으신 문자에 있어요</span></label>
+        <label class="fl" for="oid">주문번호 <span class="hint">결제를 마친 화면에 있어요</span></label>
         <input id="oid" type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" placeholder="예: AF20260916-3K7Q" enterkeyhint="next">
-        <label class="fl" for="ph">연락처 뒷 4자리 <span class="hint">— 주문하신 분 휴대폰</span></label>
+        <label class="fl" for="ph">연락처 뒷 4자리 <span class="hint">주문하신 분 휴대폰</span></label>
         <input id="ph" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" enterkeyhint="search">
         <button class="btn" id="go">주문 찾기</button>
-        <div class="err" id="err"></div>
+        <button type="button" class="swap" id="toFind">휴대폰 번호로 찾기</button>
       </div>
+      <!-- 주문번호 없이 찾기(12/8): 휴대폰 번호 전체 + 주문하신 분 성함 → 목록 → 하나 고르면 위 조회와 같은 화면. api/order-meta type:"order-find" -->
+      <div class="card" id="findForm" hidden>
+        <label class="fl" for="fph">주문하신 분 휴대폰 번호</label>
+        <input id="fph" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-0000-0000" enterkeyhint="next">
+        <label class="fl" for="fnm">주문하신 분 성함 <span class="hint">회사 이름도 돼요</span></label>
+        <input id="fnm" type="text" maxlength="40" autocomplete="name" placeholder="예: 홍길동" enterkeyhint="search">
+        <button class="btn" id="findGo">주문 찾기</button>
+        <button type="button" class="swap" id="toOid">주문번호로 찾기</button>
+      </div>
+      <div class="err" id="err"></div>
+      <div class="found" id="found" hidden></div>
       <div class="res" id="res" hidden></div>
-      <p class="foot-note">주문번호를 잃어버리셨어도 괜찮아요.<br><a href="tel:1577-2286">1577-2286</a> 으로 전화 주시면 찾아드립니다.</p>
+      <p class="foot-note">그래도 못 찾으시면 <a href="tel:1577-2286">1577-2286</a> 으로 전화 주세요.</p>
     </div>
   </section>
 
@@ -595,7 +613,7 @@
         var o = Array.isArray(rows) ? rows[0] : rows;
         if (!o || !o.order_id) {
           // 없는 주문과 번호 불일치를 구분하지 않는다(주문번호 대입으로 존재 여부를 캐낼 수 없게).
-          showErr("주문번호나 연락처가 맞지 않아요. 문자에 적힌 번호를 다시 확인해주세요.<br>전화로 주문하셨다면 <a href=\"tel:1577-2286\">1577-2286</a> 으로 문의해주세요.");
+          showErr("주문번호나 연락처가 맞지 않아요. 다시 확인해주세요.<br>전화로 주문하셨다면 <a href=\"tel:1577-2286\">1577-2286</a> 으로 문의해주세요.");
           return;
         }
         render(o);
@@ -606,6 +624,49 @@
   $("go").addEventListener("click", lookup);
   ["oid", "ph"].forEach(function (id) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") lookup(); }); });
   $("ph").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, "").slice(0, 4); });
+
+  // ── 주문번호 없이 찾기(12/8) ──
+  function findMode(on) {
+    clearErr();
+    $("form").hidden = on; $("findForm").hidden = !on;
+    $("found").hidden = true;
+    $(on ? "fph" : "oid").focus();
+  }
+  $("toFind").addEventListener("click", function () { findMode(true); });
+  $("toOid").addEventListener("click", function () { findMode(false); });
+  var FIND_ST = { awaiting_deposit: "입금 대기", ordered: "준비 중", delivered: "배송 끝", canceled: "취소" };
+  function find() {
+    clearErr();
+    var phone = $("fph").value.replace(/[^0-9]/g, "");
+    var name = $("fnm").value.trim();
+    if (!/^01[016789][0-9]{7,8}$/.test(phone)) { showErr("휴대폰 번호를 모두 넣어주세요."); $("fph").focus(); return; }
+    if (name.replace(/\s/g, "").length < 2) { showErr("주문하신 분 성함을 넣어주세요."); $("fnm").focus(); return; }
+    var btn = $("findGo");
+    btn.disabled = true; btn.textContent = "찾는 중…";
+    $("found").hidden = true; $("res").hidden = true;
+    fetch("/api/order-meta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "order-find", phone: phone, name: name }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { showErr(esc((x.j && x.j.error) || "지금은 찾기가 어려워요.") + "<br><a href=\"tel:1577-2286\">1577-2286</a> 으로 연락 주세요."); return; }
+        var list = (x.j && x.j.orders) || [];
+        if (!list.length) { showErr("이 번호와 성함으로 한 주문이 없어요. 주문서에 적으신 그대로 넣어주세요.<br>전화로 주문하셨다면 <a href=\"tel:1577-2286\">1577-2286</a> 으로 문의해주세요."); return; }
+        var last4 = phone.slice(-4);
+        $("found").innerHTML = '<div class="found-h">주문 ' + list.length + "건을 찾았어요. 보실 주문을 눌러 주세요.</div>"
+          + list.map(function (o) {
+            var when = o.event_date ? fmtDate(o.event_date) + " 받음" : fmtDate(o.ordered_on) + " 주문";
+            return '<button type="button" data-oid="' + esc(o.order_id) + '"><span><b>' + esc(o.product_label || "주문") + "</b><small>"
+              + esc(when) + (FIND_ST[o.status] ? " · " + FIND_ST[o.status] : "") + "</small><small>" + esc(o.order_id) + '</small></span><span class="go">보기</span></button>';
+          }).join("");
+        $("found").hidden = false;
+        $("found").querySelectorAll("button").forEach(function (b) {
+          b.addEventListener("click", function () { $("oid").value = b.getAttribute("data-oid"); $("ph").value = last4; lookup(); });
+        });
+      })
+      .catch(function () { showErr("지금은 찾기가 어려워요. 잠시 후 다시 시도하시거나 <a href=\"tel:1577-2286\">1577-2286</a> 으로 연락 주세요."); })
+      .finally(function () { btn.disabled = false; btn.textContent = "주문 찾기"; });
+  }
+  $("findGo").addEventListener("click", find);
+  ["fph", "fnm"].forEach(function (id) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") find(); }); });
 
   // ── 챙길 사람(기념일) ──
   // recipient = 누구, label = 무슨 날. 예전 행은 label 에 '어머니 생신'처럼 다 들어 있다.
