@@ -99,7 +99,7 @@ const ORDER_COLS = [
   "event_date","event_time","event_at","delivery_date","delivery_time_slot",
   "sender_name","sender_phone","orderer_name","orderer_phone","orderer_email",
   "ribbon","ribbon_text","ribbon_sender","note","request_note",
-  "completed_photo","delivered_photo_url","completed_at","ordered_at","alerted_at","canceled_at","cancel_requested_at",
+  "receipt_url","completed_photo","delivered_photo_url","completed_at","ordered_at","alerted_at","canceled_at","cancel_requested_at",
   "photo_notice_status","photo_notified_at","photo_notify_error","photo_access_expires_at",
   "corp_name","corp_regno","corp_email",
   "utm_source","utm_medium","referral_source"
@@ -941,7 +941,9 @@ export default async function handler(req, res) {
 
     // 목록 (기본)
     const limit = Math.min(200, Math.max(1, parseInt(body.limit, 10) || 100));
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=${ORDER_COLS}&order=created_at.desc&limit=${limit}`, { headers: sb });
+    let r = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=${ORDER_COLS}&order=created_at.desc&limit=${limit}`, { headers: sb });
+    // receipt_url 칸이 없는 DB 여도 목록은 떠야 한다(12/8 영수증 버튼 추가).
+    if (!r.ok) r = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=${ORDER_COLS.split(",").filter((c) => c !== "receipt_url").join(",")}&order=created_at.desc&limit=${limit}`, { headers: sb });
     if (!r.ok) { console.error("orders list fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "주문을 불러오지 못했습니다." }); }
     const orders = await r.json().catch(() => []);
     return res.status(200).json({ ok: true, orders: Array.isArray(orders) ? orders : [] });

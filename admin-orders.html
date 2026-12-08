@@ -368,6 +368,7 @@ function render(){
         <a class="photo" href="/admin-order.html?order=${encodeURIComponent(o.order_id||"")}">📷 직접 올리기</a>
         <button onclick="copyLink('${oid}',this)">🔗 기사 링크</button>
         ${afAdmin.role==="owner"&&!isBankOrder(o)&&!isVaOrder(o)?`<button style="color:#9a3b2e;border-color:#e5c4bf;" onclick="cancelOrder('${oid}',this)">💸 결제취소</button>`:''}
+        ${/^https:\/\//.test(o.receipt_url||"")?`<a class="photo" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">🧾 카드 영수증</a>`:''}
         ${afAdmin.role==="owner"&&o.corp_name?`<button onclick="markInvoice('${oid}',this)">🧾 계산서 발행</button>`:''}
       </div>`}
       ${dispLine(o)}

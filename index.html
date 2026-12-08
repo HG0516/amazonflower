@@ -1352,7 +1352,7 @@
           <label><input type="radio" name="crType" value="지출증빙" onchange="afCrToggle()"> 사업자</label>
         </div>
         <input type="text" id="cashReceiptNo" class="hidden" inputmode="numeric" maxlength="13" placeholder="휴대폰 번호 또는 사업자등록번호" />
-        <div class="pm-hint">입금이 확인되면 문자로 알려드리고 그때부터 만들기 시작해요. 입금 기한은 주문 후 24시간이에요.</div>
+        <div class="pm-hint">입금이 확인되면 그때부터 만들기 시작해요. 입금 기한은 주문 후 24시간이에요.</div>
       </div>
     </div>
 
@@ -3466,7 +3466,7 @@ var AF_PM_NOTE = {
   card: '',   // 결제 버튼 아래 칩(네이버페이·카카오페이·토스페이)과 같은 말이라 또 쓰지 않는다(10/26)
   transfer: '아래 버튼을 누르면 <b>토스페이먼츠 계좌이체</b> 창이 열려요.<br>은행을 고르고 이체하면 바로 결제가 끝나고, <b>현금영수증</b>도 그 자리에서 신청돼요.',
   va: '아래 버튼을 누르면 <b>토스페이먼츠</b>에서 이 주문 전용 <b>입금 계좌</b>를 만들어 드려요.<br>24시간 안에 입금하시면 자동으로 확인돼요.',
-  bank: '아래 버튼을 누르면 주문이 접수되고 <b>입금하실 계좌</b>가 나와요.<br>입금 확인은 사장님이 통장을 보고 문자로 알려 드려요.'
+  bank: '아래 버튼을 누르면 주문이 접수되고 <b>입금하실 계좌</b>가 나와요.<br>입금은 사장님이 통장을 보고 확인해요. 법인·단체는 계산서를 받으실 수 있어요.'
 };
 var AF_PM_BTN = { card: "동의하고 결제하기", transfer: "동의하고 계좌이체하기", va: "동의하고 입금 계좌 받기", bank: "동의하고 주문하기" };
 // 결제수단 칩. easy=카드+간편결제(결제 단계 카드 칸), pays=간편결제 셋(결제 버튼 아래),
@@ -4528,7 +4528,7 @@ function renderDone(data,o){
         ${dep.depositorName?`<div>입금자명 <b>${escapeHtml(dep.depositorName)}</b></div>`:""}
         ${dep.dueAt?`<div>기한 <b>${escapeHtml(_fmtDue(dep.dueAt))}</b></div>`:""}
       </div>
-      <div class="dep-note">${dep.kind==="va"?"이 계좌로 입금하시면 자동으로 확인돼요.":"입금하시면 사장님이 통장을 확인하고 문자로 알려 드려요."} 입금이 확인되면 그때부터 만들기 시작합니다.${_today?" <b>오늘 배송은 입금이 늦어지면 어려울 수 있어 전화드릴게요.</b>":""}</div>
+      <div class="dep-note">${dep.kind==="va"?"이 계좌로 입금하시면 자동으로 확인돼요.":"입금하시면 사장님이 통장을 확인해요. 진행 상황은 주문·배송 조회에서 보실 수 있어요."} 입금이 확인되면 그때부터 만들기 시작합니다.${_today?" <b>오늘 배송은 입금이 늦어지면 어려울 수 있어 전화드릴게요.</b>":""}</div>
     </div>` : "";
   const timelineHtml = `<div style="display:flex;gap:4px;margin:16px 0 4px;">
       ${[[ "1", dep ? "입금 대기" : "주문 접수",1],["2","사장님 제작",0],["3","배송·도착사진",0]].map(s=>`<div style="flex:1;text-align:center;"><div style="width:30px;height:30px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;border:1.5px solid ${s[2]?'var(--accent-deep)':'var(--line)'};color:${s[2]?'var(--accent-deep)':'var(--ink-faint)'};">${s[0]}</div><div style="font-size:var(--fs-caption);margin-top:4px;color:${s[2]?'var(--accent-deep)':'var(--ink-faint)'};font-weight:${s[2]?'700':'400'};">${s[1]}</div></div>`).join("")}
