@@ -233,6 +233,34 @@ const ABOUT_STEPS = [
   "평일 18시, 주말 16시까지 주문하면 오늘 도착해요.",
   "도착하면 사진을 문자로 보내 드려요.",
 ];
+// 주문 순서 선: 화면 72% 높이까지 내려온 만큼 그린다. 스크립트가 없거나 움직임 줄이기면 다 그려진 채로 둔다.
+const FLOW_CSS = `
+.flow{list-style:none;margin:12px 0 0;padding:0;counter-reset:s}
+.flow li{position:relative;counter-increment:s;padding:2px 0 24px 44px;text-wrap:pretty}.flow li:last-child{padding-bottom:0}
+.flow li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border:2px solid var(--accent);border-radius:50%;background:var(--accent);color:var(--bg);font-size:14px;font-weight:800;line-height:26px;text-align:center;transition:background-color .25s,border-color .25s,color .25s}
+.flow li.off::before{border-color:var(--line);background:var(--paper);color:var(--ink)}
+.flow li:not(:last-child)::after,.flow li:not(:last-child) i{content:"";position:absolute;left:14px;top:34px;bottom:4px;width:2px;border-radius:2px}
+.flow li:not(:last-child)::after{background:var(--line)}
+.flow li:not(:last-child) i{z-index:1;background:var(--accent);transform-origin:top;transform:scaleY(var(--k,1))}
+@media (prefers-reduced-motion:reduce){.flow li::before{transition:none}}`;
+const FLOW_JS = `<script>
+(function(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var items=[].slice.call(document.querySelectorAll('.flow li'));
+  function draw(){
+    var edge=innerHeight*0.72;
+    items.forEach(function(li){
+      var r=li.getBoundingClientRect(),line=li.querySelector('i');
+      li.classList.toggle('off',r.top+15>edge);
+      if(line)line.style.setProperty('--k',Math.max(0,Math.min(1,(edge-r.top-34)/(r.height-38))));
+    });
+  }
+  addEventListener('scroll',draw,{passive:true});addEventListener('resize',draw);addEventListener('load',draw);draw();
+})();
+</script>`;
+// "18시" 같은 시각이 줄 끝에서 갈라지지 않게
+const flowStep = (t, i, all) => `<li>${esc(t).replace(/\d+시(까지)?/g, '<span class="nw">$&</span>')}${i < all.length - 1 ? "<i></i>" : ""}</li>`;
+
 export function aboutHtml() {
   const url = BASE + "/about";
   const title = "꽃안부 소개 | 1993년부터 시흥 꽃집, 전국 당일 배송";
@@ -242,7 +270,7 @@ export function aboutHtml() {
     { "@type": "ListItem", position: 1, name: "꽃안부", item: BASE + "/" },
     { "@type": "ListItem", position: 2, name: "꽃안부 소개", item: url } ] };
   const cats = CATS.map(([c, label, d]) => { const r = range(c); return r ? `<li><a href="/prices#${c}">${esc(label)}</a> ${won(r[0])}부터 ${byCat(c).length}가지. ${esc(d)}</li>` : ""; }).join("");
-  return head(title, desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>ol.st,ul.st{margin:8px 0 0;padding-left:20px}ol.st li,ul.st li{padding:4px 0}${PHOTO_CSS}</style>\n${SENT_JS}`, encodeURI(`${BASE}/photos/hero/대표2.jpg`)) + `
+  return head(title, desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>ol.st,ul.st{margin:8px 0 0;padding-left:20px}ol.st li,ul.st li{padding:4px 0}${PHOTO_CSS}${FLOW_CSS}</style>\n${SENT_JS}`, encodeURI(`${BASE}/photos/hero/대표2.jpg`)) + `
 <body><div class="w">
 ${topBar}
 <h1>꽃안부 소개</h1>
@@ -260,7 +288,7 @@ ${topBar}
 <dt>통신판매</dt><dd>${esc(SHOP.mailOrderNo)}</dd>
 </dl></div>
 <h2>주문하면 이렇게 진행돼요</h2>
-<ol class="st">${ABOUT_STEPS.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+<ol class="flow">${ABOUT_STEPS.map(flowStep).join("")}</ol>
 <h2>파는 꽃과 가격</h2>
 <p class="cd">모든 가격에 기본 배송비가 들어 있어요. 49,000원 화환만 거리가 먼 일부 지역으로 보낼 때 1만~3만 원이 더해져요.</p>
 <ul class="st">${cats}</ul>
@@ -280,7 +308,9 @@ ${topBar}
 </ul>
 <a class="go" href="/prices">전체 상품 가격 보기</a>
 ${footHtml(`<a href="/">처음으로</a> · <a href="/faq">자주 묻는 것</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/terms.html">이용약관</a>`)}
-</div></body></html>
+</div>
+${FLOW_JS}
+</body></html>
 `;
 }
 
