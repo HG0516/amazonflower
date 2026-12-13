@@ -47,7 +47,8 @@
       try { rh = new URL(document.referrer).hostname; } catch (e) {}
       if (AI_HOST.test(rh)) { us = "ai"; um = rh; }
     }
-    if (us) {
+    // 홈의 계산기 등으로 이동해도 주문에 쓰는 마지막 외부 출처를 보존한다.
+    if (us && us !== "home") {
       localStorage.setItem("af_utm", JSON.stringify({ s: us.slice(0, 64), m: um.slice(0, 64), c: (sp.get("utm_campaign") || "").slice(0, 64), t: Date.now() }));
     }
   } catch (e) {}

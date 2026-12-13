@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { PRODUCTS } from "../products.mjs";
-import { pricesHtml, faqHtml, llmsTxt, llmsFullTxt, FAQ, itemName } from "../scripts/build-ai.mjs";
+import { businessHtml, pricesHtml, faqHtml, llmsTxt, llmsFullTxt, FAQ, itemName } from "../scripts/build-ai.mjs";
 
 const lds = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 const sale = PRODUCTS.filter((p) => p.status !== "품절" && p.price > 0);
@@ -114,4 +114,15 @@ test("글귀 모음: 만들기 화면에 있는 글만, 빈 묶음 없이, 올�
   }
   assert.equal(fs.readFileSync(new URL("../words/index.html", import.meta.url), "utf8"), wordsIndexHtml());
   assert.ok(llmsTxt().includes("/words/"));
+});
+
+test("공개 기업 안내는 기존 주문창을 열고 비공개 거래처 링크를 노출하지 않는다", () => {
+  const html = businessHtml();
+  assert.equal(lds(html).find(x => x["@type"] === "FAQPage").mainEntity.length, 5);
+  assert.match(html, /href="\/\?cat=wreath"/);
+  for (const s of [html, llmsTxt(), llmsFullTxt(), faqHtml()]) {
+    assert.ok(s.includes("/business"));
+    assert.ok(!s.includes("/corp.html"));
+  }
+  assert.equal(html, fs.readFileSync(new URL("../business.html", import.meta.url), "utf8"));
 });
