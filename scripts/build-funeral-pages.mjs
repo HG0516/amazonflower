@@ -59,14 +59,15 @@ a{color:var(--accent)}.w{max-width:720px;margin:0 auto;padding:20px 16px 48px}
 h1{margin:18px 0 6px;font-size:25px;line-height:1.35}.lead{margin:0;color:var(--soft)}
 .box{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
 .kv{display:grid;grid-template-columns:72px 1fr;gap:6px 10px;margin:0;font-size:15px}.kv dt{color:var(--faint)}.kv dd{margin:0}
-.go{display:block;margin-top:16px;padding:16px;border-radius:14px;background:var(--accent);color:#fff;text-align:center;font-size:17px;font-weight:800;text-decoration:none}
-.go small{display:block;font-size:13px;font-weight:600;opacity:.85}
+.go{display:flex;gap:12px;align-items:center;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--accent);font-size:17px;font-weight:700;text-decoration:none}
+.go img{object-fit:contain;flex:none}.go span{flex:1}.go:hover,.go:focus-visible{border-color:var(--accent)}
+.go small{display:block;font-size:14px;font-weight:400;color:var(--soft);word-break:keep-all}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.grid a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
 .grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#eee}.grid span{display:block;padding:8px 10px;font-size:14px}.grid b{display:block;font-size:15px}
 h2{margin:26px 0 4px;font-size:18px}ul.q{margin:6px 0 0;padding-left:18px;color:var(--soft)}
 .near{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.near a{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--paper);font-size:14px;text-decoration:none;color:var(--ink)}
 .foot{margin-top:30px;font-size:13px;color:var(--faint)}
-.bugo{display:block;margin-top:10px;padding:13px 16px;border-radius:14px;background:#26241f;color:#f3f0e8;text-align:center;font-size:15px;font-weight:700;text-decoration:none}`;
+.bugo{display:block;margin-top:10px;padding:13px 16px;border-radius:14px;background:var(--tint);color:var(--accent);text-align:center;font-size:15px;font-weight:700;text-decoration:none}`;
 
 function head(title, desc, canon, extra = "") {
   return `<!doctype html>
@@ -127,8 +128,8 @@ ${asan ? '<dt>빈소</dt><dd><a href="https://funeral.amc.seoul.kr/asan/depts/fu
 ${info.accessible ? "<dt>편의시설</dt><dd>장애인 편의시설 있음</dd>" : ""}` : ""}
 <dt>배송</dt><dd>평일 18시 · 주말 16시까지 주문하면 오늘 도착해요. ${esc(fee)}</dd>
 </dl></div>
-<a class="go" href="${esc(orderUrl(h))}">${info ? "근조화환 주문하기" : esc(ro(h.n)) + " 근조화환 보내기"}<small>${won(from)}부터 · 도착하면 사진으로 알려 드려요</small></a>
-<a class="bugo" href="/bugo/make?${esc(new URLSearchParams({ venue: h.n, ref: "funeral-page" }).toString())}">${info ? "무료 부고장 만들기" : "유족이신가요? " + esc(ro(h.n)) + " 부고장 무료로 만들기"}</a>
+<a class="go" href="${esc(orderUrl(h))}">${wreaths.length ? `<img src="${esc(wreaths[0].photos[0])}" width="60" height="60" alt="" onerror="this.hidden=true">` : ""}<span>근조화환 주문하기<small>${won(from)}부터 · 도착 사진 제공</small></span><b aria-hidden="true">›</b></a>
+<a class="bugo" href="/bugo/make?${esc(new URLSearchParams({ venue: h.n, ref: "funeral-page" }).toString())}">무료 부고장 만들기</a>
 <h2>근조화환</h2>
 <div class="grid">${wreaths.map((p) => `<a href="/catalog.html?item=${encodeURIComponent(p.pc)}"><img src="${esc(p.photos[0])}" alt="${esc(p.name)}" loading="lazy" width="320" height="320"><span><b>${won(p.price)}</b>${esc(p.name)}</span></a>`).join("")}</div>
 <h2>자주 묻는 것</h2>

@@ -267,6 +267,11 @@
   .t-flower .wreath { background: #fff; border: 1px solid #f0d9d5; } .t-flower .wreath .btn { background: #c98f88; color: #fff; }
   /* 떠 있는 화환 버튼(화환 칸이 보이면 숨김) */
   .fab { position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 140%); width: calc(100% - 24px); max-width: 436px; z-index: 40; border-radius: 16px; padding: 12px 14px; color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 10px 26px rgba(0,0,0,.28); transition: transform .25s, opacity .25s, visibility .25s; font-family: "Noto Sans KR", sans-serif; opacity: 0; visibility: hidden; pointer-events: none; }
+  .card .fab.fun-order, .fab.fun-order { background: #fff !important; color: #30362f !important; border: 1px solid #dfdfd9; box-shadow: 0 3px 14px rgba(0,0,0,.09); bottom: calc(12px + env(safe-area-inset-bottom)); padding: 9px 12px; }
+  .fun-order img { object-fit: contain; flex: none; border-radius: 6px; background: white; }
+  .fun-order span:first-of-type { flex: 1; }
+  .wreath .fun-order { display: flex; align-items: center; gap: 12px; text-align: left; text-decoration: none; color: inherit; word-break: keep-all; }
+  .wreath .fun-order small { display: block; font-size: 14px; font-weight: 400; margin-top: 4px; }
   .fab.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; pointer-events: auto; }
   .fab b { display: block; font-size: 15px; } .fab small { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
   .fab span.go { flex: 0 0 auto; background: rgba(255,255,255,.18); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; font-weight: 700; }
@@ -554,13 +559,9 @@ function renderFuneral(d){
   // d.nb = 파트너가 화환 버튼을 꺼 둔 링크(장례식장 안 꽃집과 겹치지 않게, 10/20). 유족 뜻 문구도 없이 조용히 뺀다.
   var wreath = d.nb ? '' : d.noWreath ? '<p class="promise" style="margin-top:20px;font-size:13.5px;opacity:.85;font-family:\'Noto Sans KR\',sans-serif;">유족의 뜻에 따라 화환은 정중히 사양합니다.</p>' :
     dl.over ? '' :
-    '<div class="wreath" id="wreathBox"><div class="t">직접 못 가셔도, 마음은 빈소에</div>'
-    +'<p class="s">주문서가 이미 채워져 있어요. <b>보내는 분 이름만</b> 적으시면 됩니다.</p>'
-    +'<ul class="pre"><li>받는 곳 <b>'+esc([d.venue,d.room].filter(Boolean).join(" "))+'</b> · 故 '+esc(d.name)+' 님</li>'
-    +(d.out?'<li>도착 <b>발인('+esc(kDate(d.outDate))+' '+esc(kTime(d.out))+') 전</b>까지</li>':'')
-    +'<li>리본 문구는 관계에 맞게 골라 드려요</li></ul>'
-    +'<a class="btn" href="'+esc(orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, et:d.out }))+'">이름만 적고 근조화환 보내기</a>'
-    +'<p class="promise">'+dueHtml(dl)+'<br>배송비 포함 · 도착하면 사진으로 알려드려요</p></div>';
+    '<div class="wreath" id="wreathBox">'
+    +'<a class="fun-order t" href="'+esc(orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, et:d.out }))+'">'+funPhoto(64)+'<span>근조화환 주문하기<small>'+(d.venue?'빈소 정보가 미리 입력돼요.':'받는 곳을 입력해 주세요.')+'</small></span><span aria-hidden="true">›</span></a>'
+    +'<p class="promise">'+(dl.tight?'<a href="tel:15772286" style="color:inherit">배송 가능 여부 문의 1577-2286</a>':esc(dl.short||dl.text))+'</p></div>';
   var info='<div class="sec"><dl class="kv">'
     +'<dt>빈소</dt><dd>'+esc([d.venue,d.room].filter(Boolean).join(" "))+(d.tel?'<br><a href="tel:'+esc(d.tel.replace(/[^0-9]/g,""))+'" style="color:inherit;font-size:13.5px;opacity:.8;">☎ '+esc(d.tel)+'</a>':'')+'</dd>'
     +(d.out?'<dt>발인</dt><dd>'+esc(kDate(d.outDate)+" "+kTime(d.out))+'</dd>':'')
@@ -666,8 +667,12 @@ function expHtml(){
   var t=new Date(iso); if(!isFinite(t)) return "";
   return '<p class="exp">이 안내는 '+(t.getMonth()+1)+'월 '+t.getDate()+'일에 자동으로 닫혀요 · 계좌·글도 함께 지워져요</p>';
 }
+function funPhoto(size){
+  return '<img src="/photos/products/WC-01_1.jpg" alt="" width="'+size+'" height="'+size+'" onerror="this.hidden=true">';
+}
 function fabHtml(d, dl, href, label){
   if(d.noWreath || d.nb || dl.over) return "";
+  if(d.k==="f") return '<a class="fab fun-order" id="fab" href="'+esc(href)+'">'+funPhoto(44)+'<span><b>근조화환 주문하기</b><small>'+esc(dl.short||dl.text)+'</small></span><span aria-hidden="true">›</span></a>';
   return '<a class="fab" id="fab" href="'+esc(href)+'"><span><b>'+esc(label)+'</b><small>'+esc(dl.short||dl.text)+'</small></span><span class="go">보내기</span></a>';
 }
 var FABSTATE={ scrolled:false, boxSeen:false, typing:false, bound:false };
