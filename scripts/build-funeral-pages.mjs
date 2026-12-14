@@ -18,8 +18,11 @@ const OUT = path.join(ROOT, "funeral");
 const BASE = (process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr").replace(/\/+$/, "");
 const SRC = JSON.parse(fs.readFileSync(path.join(ROOT, "data/funeral-homes.json"), "utf8"));
 
-// 주소·시설명 또는 전화가 일치하는지 대조한 일곱 곳. 기존 공개 주소와 주문 대상은 유지한다.
+// 주소·시설명 또는 전화가 일치하는지 대조한 시설. 기존 공개 주소와 주문 대상은 유지한다.
 const verified = JSON.parse(fs.readFileSync(path.join(ROOT, "data/funeral-verified.json"), "utf8"));
+// 이미 공개된 정적 사진 중 장소나 사람이 표시되지 않은 근조 예시만 사용한다.
+const examples = JSON.parse(fs.readFileSync(path.join(ROOT, "photos/sent/list.json"), "utf8"))
+  .filter(p => p.category === "condolence" && !p.area && ["/photos/sent/c01.jpg", "/photos/sent/c02.jpg"].includes(p.photo_url));
 const ctx = { globalThis: {} };
 ctx.window = ctx.globalThis;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, "regions.js"), "utf8"), ctx);
@@ -63,7 +66,7 @@ h1{margin:18px 0 6px;font-size:25px;line-height:1.35}.lead{margin:0;color:var(--
 .go img{object-fit:contain;flex:none}.go span{flex:1}.go:hover,.go:focus-visible{border-color:var(--accent)}
 .go small{display:block;font-size:14px;font-weight:400;color:var(--soft);word-break:keep-all}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.grid a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
-.grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#eee}.grid span{display:block;padding:8px 10px;font-size:14px}.grid b{display:block;font-size:15px}
+.grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#eee}.examples img{height:auto;aspect-ratio:4/5;object-fit:contain;border-radius:12px;background:var(--bg)}.grid span{display:block;padding:8px 10px;font-size:14px}.grid b{display:block;font-size:15px}
 h2{margin:26px 0 4px;font-size:18px}ul.q{margin:6px 0 0;padding-left:18px;color:var(--soft)}
 .near{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.near a{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--paper);font-size:14px;text-decoration:none;color:var(--ink)}
 .foot{margin-top:30px;font-size:13px;color:var(--faint)}
@@ -95,7 +98,14 @@ function page(h, near) {
   const asan = info && h.slug === "서울아산병원장례식장";
   if (info) {
     if (info.tel !== h.t) throw Error("장례식장 전화 재확인: " + h.slug);
-    h = { ...h, a: info.address, r: info.rooms };
+    // 두 곳은 이미 새 도 명칭을 쓰던 주문 주소를 보존한다.
+    const updated = ["근로복지공단태백병원장례식장", "모악장례문화원"].includes(h.slug);
+    h = { ...h, a: updated ? info.address : h.a, r: info.rooms };
+  }
+  const facilities = info && [info.restaurant && "식당", info.store && "매점", info.waiting && "유족 대기실", info.accessible && "장애인 편의시설"].filter(Boolean);
+  const parking = info?.parkingAvailable ? info.parking ? "주차 " + info.parking.toLocaleString("ko-KR") + "대" : "주차장 있음" : "";
+  if (info && !info.name) {
+    throw Error("시설 이름 없음 " + h.slug);
   }
   const source = info
     ? `<a href="${esc(verified.source)}">보건복지부 전국 장사시설 현황</a> (${esc(verified.asOf)})`
@@ -103,7 +113,7 @@ function page(h, near) {
   const rc = regionCheck(h.a) || null;
   const fee = rc && rc.amt ? `이 장례식장은 거리가 멀어 ${won(from)} 근조화환만 배송비 ${won(rc.amt)}이 더해져요(주문서가 자동으로 넣어요). 그 밖의 근조화환은 배송비 포함이에요.` : "배송비가 포함된 가격이에요.";
   const title = `${h.n} 근조화환 ${won(from)}부터 · 당일 배송 | 꽃안부`;
-  const desc = `${h.n}(${h.a}) 빈소로 근조화환을 보내요. ${won(from)}부터, ${rc && rc.amt ? won(from) + " 상품만 지역 배송비 " + won(rc.amt) : "배송비 포함"}. 평일 18시·주말 16시까지 주문하면 오늘 도착하고, 도착하면 사진으로 알려 드려요.`;
+  const desc = `${h.n}(${h.a}) 빈소로 근조화환을 보내요. ${parking ? parking + ". " : ""} ${won(from)}부터, ${rc && rc.amt ? won(from) + " 상품만 지역 배송비 " + won(rc.amt) : "배송비 포함"}. 평일 18시·주말 16시까지 주문하면 오늘 도착하고, 도착하면 사진으로 알려 드려요.`;
   // AI 검색·검색엔진이 '○○장례식장 근조화환' 질문에 가격·배송 조건을 바로 읽어 가게 서비스 데이터도 붙인다(10/26).
   const ld = { "@context": "https://schema.org", "@graph": [
     { "@type": "BreadcrumbList", itemListElement: [
@@ -120,21 +130,25 @@ function page(h, near) {
 <body><div class="w">
 <div class="top"><a href="/">꽃안부</a><a href="tel:1577-2286">전화 1577-2286</a></div>
 <h1>${esc(h.n)}<br>근조화환 보내기</h1>
-<p class="lead">빈소 호실과 상주 이름만 적으면 돼요. 장소와 주소는 주문서에 미리 채워 드려요.</p>
+<p class="lead">장례식장과 주소는 주문서에 미리 채워 드려요. 빈소 호실을 모르면 비워 두세요.</p>
 <div class="box"><dl class="kv">
+${info && info.name.replace(/\s/g, "") !== h.n.replace(/\s/g, "") ? `<dt>등록명</dt><dd>${esc(info.name)}</dd>` : ""}
 <dt>주소</dt><dd>${esc(h.a)}</dd>
 ${h.t ? `<dt>전화</dt><dd><a href="tel:${esc(String(h.t).replace(/[^0-9]/g, ""))}">${esc(h.t)}</a></dd>` : ""}${asan ? '<dt>상담실</dt><dd><a href="tel:0230102411">02-3010-2411</a> · <a href="https://nsg.amc.seoul.kr/asan/depts/funeral/K/content.do?menuId=3849">병원 안내</a></dd>' : ""}
-${asan ? '<dt>빈소</dt><dd><a href="https://funeral.amc.seoul.kr/asan/depts/funeral/K/content.do?menuId=3946">층별 위치 확인</a></dd>' : h.r ? `<dt>빈소</dt><dd>${esc(h.r)}개</dd>` : ""}${info ? `<dt>주차장</dt><dd>${info.parking ? info.parking.toLocaleString("ko-KR") + "대 규모" : "있음"} · 요금은 시설에 문의해 주세요.</dd>
-${info.accessible ? "<dt>편의시설</dt><dd>장애인 편의시설 있음</dd>" : ""}` : ""}
+${asan ? '<dt>빈소</dt><dd><a href="https://funeral.amc.seoul.kr/asan/depts/funeral/K/content.do?menuId=3946">층별 위치 확인</a></dd>' : h.r ? `<dt>빈소</dt><dd>${esc(h.r)}개</dd>` : ""}${parking ? `<dt>주차장</dt><dd>${info.parking ? info.parking.toLocaleString("ko-KR") + "대 규모" : "있음"} · 요금은 시설에 문의해 주세요.</dd>` : ""}
+${facilities?.length ? `<dt>편의시설</dt><dd>${facilities.join(" · ")}</dd>` : ""}
 <dt>배송</dt><dd>평일 18시 · 주말 16시까지 주문하면 오늘 도착해요. ${esc(fee)}</dd>
 </dl></div>
 <a class="go" href="${esc(orderUrl(h))}">${wreaths.length ? `<img src="${esc(wreaths[0].photos[0])}" width="60" height="60" alt="" onerror="this.hidden=true">` : ""}<span>근조화환 주문하기<small>${won(from)}부터 · 도착 사진 제공</small></span><b aria-hidden="true">›</b></a>
 <a class="bugo" href="/bugo/make?${esc(new URLSearchParams({ venue: h.n, ref: "funeral-page" }).toString())}">무료 부고장 만들기</a>
+${examples.length ? `<h2>꽃안부 실제 배송 예시</h2>
+<p class="lead">상품 모양을 참고해 주세요. 사진 속 배송 장소는 공개하지 않아요.</p>
+<div class="grid examples">${examples.map(p => `<img src="${esc(p.photo_url)}" loading="lazy" width="320" height="400" alt="꽃안부가 배송한 근조화환">`).join("")}</div>` : ""}
 <h2>근조화환</h2>
 <div class="grid">${wreaths.map((p) => `<a href="/catalog.html?item=${encodeURIComponent(p.pc)}"><img src="${esc(p.photos[0])}" alt="${esc(p.name)}" loading="lazy" width="320" height="320"><span><b>${won(p.price)}</b>${esc(p.name)}</span></a>`).join("")}</div>
 <h2>자주 묻는 것</h2>
 <ul class="q">
-<li>빈소 호실을 모르면 비워 두셔도 돼요. 사장님이 장례식장에 확인해서 보내 드려요.</li>
+<li>빈소는 꽃안부가 장례식장에 확인해 드려요. 상주 이름은 부고장과 맞춰 주세요.</li>
 ${info ? '<li>발인이 임박했거나 반입 제한이 있으면 주문 전 꽃안부에 전화로 확인해 주세요.</li><li><a href="/business">회사 화환 주문과 계산서 안내</a></li>' : '<li>발인이 내일 아침이면 전화(1577-2286)로 주문해 주세요. 시간을 맞춰 바로 보내 드려요.</li>'}
 <li>리본 문구는 주문서에서 고르거나 관계를 적으면 골라 드려요.</li>
 </ul>
@@ -174,7 +188,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), idx);
 const sm = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${BASE}/funeral/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-${homes.map((h) => `  <url><loc>${url(h)}</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`).join("\n")}
+${homes.map((h) => `  <url><loc>${url(h)}</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`).join("\n")}
 </urlset>
 `;
 fs.writeFileSync(path.join(ROOT, "sitemap-funeral.xml"), sm);

@@ -456,7 +456,7 @@ export const WORDS_PAGES = [
     desc: "부고를 받았을 때 보내는 조의 문자와 위로 문자를 조문 가기 전, 조문을 못 갈 때, 장례를 마친 뒤로 나눠 모았어요. 회사, 거래처, 친구, 가족에게 맞는 말투로 골라 복사하세요.",
     lead: "부고를 받으면 먼저 짧은 문자로 마음을 전해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요.",
     sections: () => WORDS_SRC.cSit.flatMap(([s, sl]) => WORDS_SRC.cRel.filter(([r]) => (WORDS_SRC.COND[s] || {})[r]).map(([r, rl]) => [`${sl} · ${rl}`, WORDS_SRC.COND[s][r]])),
-    cta: () => ["근조화환 주문하기", "/?worder=funeral", "condolence"] },
+    cta: () => ["근조화환 주문하기", "/?worder=funeral&from=condolence-message", "condolence"] },
   { slug: "obituary", h1: "부고 문구와 부고장 인사말", group: "슬픈 날",
     title: "부고 문구·부고장 인사말 모음 | 기본, 가족장, 회사 부고",
     desc: "부고를 알릴 때 쓰는 문구를 기본, 짧게, 가족장, 종교, 회사·단체로 나눠 모았어요. 꽃안부 무료 모바일 부고장에서 그대로 고를 수 있어요.",
