@@ -456,7 +456,7 @@ export const WORDS_PAGES = [
     desc: "부고를 받았을 때 보내는 조의 문자와 위로 문자를 조문 가기 전, 조문을 못 갈 때, 장례를 마친 뒤로 나눠 모았어요. 회사, 거래처, 친구, 가족에게 맞는 말투로 골라 복사하세요.",
     lead: "부고를 받으면 먼저 짧은 문자로 마음을 전해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요.",
     sections: () => WORDS_SRC.cSit.flatMap(([s, sl]) => WORDS_SRC.cRel.filter(([r]) => (WORDS_SRC.COND[s] || {})[r]).map(([r, rl]) => [`${sl} · ${rl}`, WORDS_SRC.COND[s][r]])),
-    cta: () => ["근조화환 보내기", "/?worder=funeral&utm_source=words", "condolence"] },
+    cta: () => ["근조화환 주문하기", "/?worder=funeral", "condolence"] },
   { slug: "obituary", h1: "부고 문구와 부고장 인사말", group: "슬픈 날",
     title: "부고 문구·부고장 인사말 모음 | 기본, 가족장, 회사 부고",
     desc: "부고를 알릴 때 쓰는 문구를 기본, 짧게, 가족장, 종교, 회사·단체로 나눠 모았어요. 꽃안부 무료 모바일 부고장에서 그대로 고를 수 있어요.",
@@ -557,16 +557,24 @@ export function wordsHtml(pg) {
   const og = pic && sale(pic.hero[0]) ? BASE + sale(pic.hero[0]).photos[0] : undefined;
   const ribbon = pic && pic.rib ? `<h2>리본은 이렇게 달려요</h2>${ribbonSvg(...pic.rib)}` : "";
   const picks = pic && pic.picks ? `<h2>${esc(pic.pickH)}</h2>${cards(pic.picks)}` : "";
-  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}</style>` + (pic ? "\n" + SENT_JS : ""), og) + `
+  const compact = pg.slug === "condolence-message";
+  const compactStyle = `
+.wreath-link{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--accent);text-decoration:none}
+.wreath-link:hover,.wreath-link:focus-visible{border-color:var(--accent)}
+.wreath-link img{object-fit:contain;flex:none}.wreath-link span{flex:1}.wreath-link small{display:block;color:var(--soft);font-size:14px;word-break:keep-all}`;
+  const orderLink = compact
+    ? `<a class="wreath-link" href="${esc(ctaHref)}">${og ? `<img src="${esc(sale(pic.hero[0]).photos[0])}" width="60" height="60" alt="" onerror="this.hidden=true">` : ""}<span><b>${esc(ctaLabel)}</b><small>${from ? won(from[0]) + "부터 · " : ""}빈소로 배송</small></span><b aria-hidden="true">›</b></a>`
+    : `<a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>`;
+  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}${compact ? compactStyle : ""}</style>` + (pic && !compact ? "\n" + SENT_JS : ""), og) + `
 <body><div class="w">
 ${topBar}
 <h1>${esc(pg.h1)}</h1>
 <p class="lead">${esc(pg.lead)}</p>
-${pic ? heroPhoto(...pic.hero) : ""}
+${compact ? orderLink : pic ? heroPhoto(...pic.hero) : ""}
 ${sections.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
 ${ribbon}
 ${picks}
-<a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>
+${compact ? "" : orderLink}
 <h2>${esc(pg.group)}에 쓰는 다른 글귀</h2>
 <div class="jump" style="margin-top:10px">${others}</div>
 ${footHtml(`<a href="/words/">글귀 모음 전체</a> · <a href="/msg">이름 넣어 문자 만들기</a> · <a href="/ribbon/">리본 문구</a>`)}
