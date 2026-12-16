@@ -50,9 +50,9 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b2",
   "photos": [
+   "/photos/products/BQ-003_3.jpg",
    "/photos/products/BQ-003_1.jpg",
-   "/photos/products/BQ-003_2.jpg",
-   "/photos/products/BQ-003_3.jpg"
+   "/photos/products/BQ-003_2.jpg"
   ]
  },
  {
@@ -68,8 +68,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b1",
   "photos": [
-   "/photos/products/BQ-004_1.jpg",
    "/photos/products/BQ-004_2.jpg",
+   "/photos/products/BQ-004_1.jpg",
    "/photos/products/BQ-004_3.jpg"
   ]
  },
@@ -86,9 +86,9 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b1",
   "photos": [
+   "/photos/products/BQ-005_3.jpg",
    "/photos/products/BQ-005_1.jpg",
-   "/photos/products/BQ-005_2.jpg",
-   "/photos/products/BQ-005_3.jpg"
+   "/photos/products/BQ-005_2.jpg"
   ]
  },
  {
@@ -104,8 +104,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b2",
   "photos": [
-   "/photos/products/BQ-006_1.jpg",
-   "/photos/products/BQ-006_2.jpg"
+   "/photos/products/BQ-006_2.jpg",
+   "/photos/products/BQ-006_1.jpg"
   ]
  },
  {
@@ -121,8 +121,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b2",
   "photos": [
-   "/photos/products/BQ-007_1.jpg",
-   "/photos/products/BQ-007_2.jpg"
+   "/photos/products/BQ-007_2.jpg",
+   "/photos/products/BQ-007_1.jpg"
   ]
  },
  {
@@ -173,8 +173,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b2",
   "photos": [
-   "/photos/products/BQ-010_1.jpg",
    "/photos/products/BQ-010_2.jpg",
+   "/photos/products/BQ-010_1.jpg",
    "/photos/products/BQ-010_3.jpg"
   ]
  },
@@ -224,8 +224,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b3",
   "photos": [
-   "/photos/products/BS-001_1.jpg",
    "/photos/products/BS-001_2.jpg",
+   "/photos/products/BS-001_1.jpg",
    "/photos/products/BS-001_3.jpg"
   ]
  },
@@ -242,8 +242,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b4",
   "photos": [
-   "/photos/products/BS-002_1.jpg",
    "/photos/products/BS-002_2.jpg",
+   "/photos/products/BS-002_1.jpg",
    "/photos/products/BS-002_3.jpg"
   ]
  },
@@ -277,8 +277,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b4",
   "photos": [
-   "/photos/products/BS-004_1.jpg",
-   "/photos/products/BS-004_2.jpg"
+   "/photos/products/BS-004_2.jpg",
+   "/photos/products/BS-004_1.jpg"
   ]
  },
  {
@@ -294,8 +294,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b4",
   "photos": [
-   "/photos/products/BS-005_1.jpg",
    "/photos/products/BS-005_2.jpg",
+   "/photos/products/BS-005_1.jpg",
    "/photos/products/BS-005_3.jpg"
   ]
  },
@@ -364,8 +364,8 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b3",
   "photos": [
-   "/photos/products/BS-009_1.jpg",
    "/photos/products/BS-009_2.jpg",
+   "/photos/products/BS-009_1.jpg",
    "/photos/products/BS-009_3.jpg"
   ]
  },
@@ -401,9 +401,9 @@ const PRODUCTS = [
   "status": "판매중",
   "legacyTier": "basket_b4",
   "photos": [
+   "/photos/products/BS-011_3.jpg",
    "/photos/products/BS-011_1.jpg",
-   "/photos/products/BS-011_2.jpg",
-   "/photos/products/BS-011_3.jpg"
+   "/photos/products/BS-011_2.jpg"
   ]
  },
  {

@@ -24,7 +24,8 @@
   .card { max-width: 460px; margin: 0 auto; min-height: 100vh; }
   .pad { padding: 24px 22px; }
   .kv { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; font-size: 15px; line-height: 1.6; margin: 0; }
-  .kv dt { opacity: .65; } .kv dd { margin: 0; }
+  .kv dt { opacity: .65; } .kv dd { margin: 0; min-width:0; word-break:keep-all; overflow-wrap:anywhere; }
+  @media(max-width:340px){.kv{grid-template-columns:48px 1fr}.pad{padding:20px 16px}}
   .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; font-family: "Noto Sans KR", sans-serif; }
   .maps a { display: flex; align-items: center; justify-content: center; padding: 12px 8px; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; }
   .maps .km { background: #fee500; color: #191919; } .maps .nm { background: #03c75a; color: #fff; }
@@ -559,11 +560,11 @@ function renderFuneral(d){
     +'<ul class="pre"><li>받는 곳 <b>'+esc([d.venue,d.room].filter(Boolean).join(" "))+'</b> · 故 '+esc(d.name)+' 님</li>'
     +(d.out?'<li>도착 <b>발인('+esc(kDate(d.outDate))+' '+esc(kTime(d.out))+') 전</b>까지</li>':'')
     +'<li>리본 문구는 관계에 맞게 골라 드려요</li></ul>'
-    +'<a class="btn" href="'+esc(orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, et:d.out }))+'">이름만 적고 근조화환 보내기</a>'
-    +'<p class="promise">'+dueHtml(dl)+'<br>배송비 포함 · 도착하면 사진으로 알려드려요</p></div>';
+    +'<a class="btn" href="'+esc(orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, ed:d.outDate, et:d.out }))+'">이름만 적고 근조화환 보내기</a>'
+    +'<p class="promise">'+dueHtml(dl)+'<br>지역별 배송비는 주문서에서 확인해 주세요.<br>도착하면 사진으로 알려드려요.</p></div>';
   var info='<div class="sec"><dl class="kv">'
     +'<dt>빈소</dt><dd>'+esc([d.venue,d.room].filter(Boolean).join(" "))+(d.tel?'<br><a href="tel:'+esc(d.tel.replace(/[^0-9]/g,""))+'" style="color:inherit;font-size:13.5px;opacity:.8;">☎ '+esc(d.tel)+'</a>':'')+'</dd>'
-    +(d.out?'<dt>발인</dt><dd>'+esc(kDate(d.outDate)+" "+kTime(d.out))+'</dd>':'')
+    +(d.outDate||d.out?'<dt>발인</dt><dd>'+esc(kDate(d.outDate)+" "+(kTime(d.out)||"시간 미정"))+'</dd>':'')
     +(d.burial?'<dt>장지</dt><dd>'+esc(d.burial)+'</dd>':'')
     +'</dl>'+mapsHtml(d.venue, d.addr)+calHtml(d)+cantGoHtml(d, dl)+'</div>';
   return cardOpen(d)+head+'<div class="pad">'
@@ -573,7 +574,7 @@ function renderFuneral(d){
     +shareHtml("부고 · 故 "+d.name)
     +expHtml()
     +'</div><div class="foot">무료 부고장 · <a href="/bugo">꽃안부에서 만들기</a></div>'
-    +fabHtml(d, dl, orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, et:d.out }), "근조화환 보내기")+'</div>';
+    +fabHtml(d, dl, orderUrl({ worder:"funeral", rn:"故 "+d.name, cm:chief, v:d.venue, vd:d.room, a:d.addr, ed:d.outDate, et:d.out }), "근조화환 보내기")+'</div>';
 }
 
 // 머리(이름·날짜·대표 사진) — 디자인마다 다르다. 감사 인사장은 label·sub 만 바꿔 같은 머리를 쓴다.
@@ -640,7 +641,7 @@ function renderWedding(d){
     +'<li>리본 祝 結婚 / 祝 華婚 — 측에 맞춰 자동</li></ul>'
     +'<div class="two"><a class="btn" href="'+esc(orderUrl({ worder:"wedding", side:"groom", rn:"신랑 "+d.g, gn:d.g, bn:d.b, v:d.venue, vd:d.hall, a:d.addr, d:d.date, et:d.time }))+'">신랑 측으로</a>'
     +'<a class="btn" href="'+esc(orderUrl({ worder:"wedding", side:"bride", rn:"신부 "+d.b, gn:d.g, bn:d.b, v:d.venue, vd:d.hall, a:d.addr, d:d.date, et:d.time }))+'">신부 측으로</a></div>'
-    +'<p class="promise">'+dueHtml(dl)+'<br>배송비 포함 · 도착하면 사진으로 알려드려요</p></div>';
+    +'<p class="promise">'+dueHtml(dl)+'<br>지역별 배송비는 주문서에서 확인해 주세요.<br>도착하면 사진으로 알려드려요.</p></div>';
   // D-day(10/20): 예식 전엔 D-숫자, 당일엔 '오늘', 지나면 안 보인다
   var dd=(function(){ var t=at(d.date,"00:00"); if(!t) return ""; var now=new Date(), a=new Date(now.getFullYear(),now.getMonth(),now.getDate()); var n=Math.round((t-a)/86400000); return n>0?"D-"+n:(n===0?"오늘 결혼해요":""); })();
   if(dd) head=head.replace('<div class="sub">'+esc(when)+'</div>','<div class="sub">'+esc(when)+'</div><div><span class="dday">'+esc(dd)+'</span></div>');

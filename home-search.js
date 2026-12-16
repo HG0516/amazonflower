@@ -162,7 +162,13 @@
     return bits.join(" · ");
   }
 
-  var api = { extractUrl: extractUrl, parsePrice: parsePrice, kindCats: kindCats, situationCats: situationCats, analyze: analyze, match: match, catalogUrl: catalogUrl, label: label };
+  function inviteBody(text) {
+    var value = String(text || "").trim(), url = extractUrl(value);
+    if (!url) return {text:value};
+    return /[가-힣a-z0-9]/i.test(value.replace(url, "")) ? {url:url, text:value} : {url:url};
+  }
+
+  var api = { inviteBody: inviteBody, extractUrl: extractUrl, parsePrice: parsePrice, kindCats: kindCats, situationCats: situationCats, analyze: analyze, match: match, catalogUrl: catalogUrl, label: label };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.AF_SEARCH = api;
 })(typeof window !== "undefined" ? window : this);

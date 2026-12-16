@@ -242,6 +242,26 @@ for (const prod of productMap.values()) {
 // pc 순 정렬(카테고리 접두어 → 연번)
 products.sort((a, b) => a.pc.localeCompare(b.pc, "en", { numeric: true }));
 
+// 원본 파일명은 유지하고 대표 사진만 앞으로 이동한다.
+const covers = {
+  "BQ-003": 3,
+  "BQ-004": 2,
+  "BQ-005": 3,
+  "BQ-006": 2,
+  "BQ-007": 2,
+  "BQ-010": 2,
+  "BS-001": 2,
+  "BS-002": 2,
+  "BS-004": 2,
+  "BS-005": 2,
+  "BS-009": 2,
+  "BS-011": 3
+};
+for (const p of products) {
+  const i = covers[p.pc] - 1;
+  if (i > 0 && i < p.photos.length) p.photos.unshift(...p.photos.splice(i, 1));
+}
+
 // ── products.js(브라우저 classic) + products.mjs(서버 ESM) 이중 생성 ──
 // 브라우저 classic <script src> 는 export 키워드를 못 읽고, Vercel 서버리스(type:module)는 import 가 필요.
 // → 같은 빌드에서 두 파일을 함께 뽑아 단일 소스를 유지한다(둘 다 자동 생성물, 손대지 말 것).

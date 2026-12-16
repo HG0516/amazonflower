@@ -456,3 +456,14 @@ test("붙여넣은 글과 캡처 사진도 매번 알린다", async () => {
   const p = await runRoute({ image: png }, () => htmlRes(""));
   assert.match(p.tg[0].text, /✅ 자동읽기 됨 \(캡처 사진\) · 사진으로/);
 });
+
+test("스크립트 청첩장에 이름이 한 쌍만 명시되면 빈 이름 보완, 다른 후보와 섞지 않기", async () => {
+  for (const conflict of [false,true]) {
+    let i=0;
+    const {res}=await runParse({url:"https://sample.example/a"},()=>new Response(i++===0 ?
+      '<script src="/app.js"></script>' :
+      'const d={GROOM_NAME:"김민준",GROOM_MOTHER_NAME:"김예시",BRIDE_NAME:"박서연",venue:"예시웨딩홀"};'+(conflict?'const e={GROOM_NAME:"이준영"};':'')),
+      {type:"wedding",date:"2099-10-10",venueName:"예시웨딩홀",recipientName:""});
+    assert.equal(res.body.result.recipientName, conflict?"":"김민준·박서연");
+  }
+});

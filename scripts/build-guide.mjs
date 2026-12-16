@@ -604,9 +604,17 @@ const VIS = {
   "funeral-price": () => priceSvg("condolence"), "promotion-orchid": () => priceSvg("orchid"),
 };
 // 맨 위 큰 사진: 이 글에서 고른 첫 상품(없으면 그 분류 가장 싼 것) — 실제 파는 상품 사진.
-const HERO = { "same-day-delivery": "BQ-004" };   // 첫 사진이 근조화환이면 분위기가 안 맞는 글
+const HERO = {
+  "same-day-delivery": "BQ-004", "rice-wreath": "WG-06", "wedding-wreath": "WG-03",
+  "birthday-flowers": "BS-008", "anniversary-flowers": "BQ-010", "girlfriend-flowers": "BQ-008",
+  "proposal-bouquet": "BQ-007", "birth-congrats": "BS-007", "graduation-bouquet": "BQ-005",
+  "parents-birthday": "BQ-001", "parents-70th": "BS-004", "opening-plant": "PL-007",
+  "clinic-opening": "PL-018", "promotion-orchid": "OR-019", "retirement-flowers": "BS-002",
+  "business-condolence": "WC-02", "funeral-price": "WC-04", "group-wreath": "WC-06",
+  "funeral-ribbon": "WC-05", "cant-attend-funeral": "WC-03"
+};   // 첫 사진이 근조화환이면 분위기가 안 맞는 글
 const heroOf = (g) => [...(HERO[g.slug] ? [prod(HERO[g.slug])] : []), ...g.items.map(prod), ...byCat(g.cta[2])].find((p) => p.photos && p.photos[0]);
-const hero = (g) => { const p = heroOf(g); return p ? `<a class="hero" href="/catalog.html?item=${encodeURIComponent(p.pc)}"><img src="${esc(p.photos[0])}" alt="꽃안부 ${esc(label(p))}" width="720" height="540" fetchpriority="high"><span>꽃안부 ${esc(p.name)} · ${won(p.price)}</span></a>` : ""; };
+const hero = (g) => { const p = heroOf(g); return p ? `<a class="hero" href="/catalog.html?item=${encodeURIComponent(p.pc)}"><img src="${esc(p.photos[0])}" alt="꽃안부 ${esc(label(p))}" width="720" height="540" fetchpriority="high"><span>꽃안부 ${esc(p.name)}<br>${won(p.price)}</span></a>` : ""; };
 
 const CSS = `:root{--paper:#fff;--bg:#f7f6f2;--ink:#1f1d18;--soft:#5a564d;--faint:#8a857a;--line:#e4e1d8;--accent:#1f4733;--warm:#b4572b}
 @media (prefers-color-scheme:dark){:root{--paper:#202124;--bg:#17181a;--ink:#eceae4;--soft:#c4c0b6;--faint:#a5a197;--line:#2c2d30;--accent:#7fc29b;--warm:#f0a27a}}
@@ -634,11 +642,11 @@ ul.gl a{display:block;font-size:17px;font-weight:700;text-decoration:none}ul.gl 
 .rel{margin-top:26px;font-size:15px}.rel a{display:block;padding:6px 0}
 .wh{grid-template-columns:96px 1fr;gap:10px 12px}.wh dd{color:var(--soft)}.sec small{color:var(--faint)}
 .top1{margin-top:16px}.top1 a{display:block;padding:14px 16px;border-radius:14px;background:var(--paper);border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:17px}.top1 span{display:block;margin-top:2px;color:var(--soft);font-weight:400;font-size:15px}
-h2.gh{margin:30px 0 0}
-.hero{display:block;position:relative;margin-top:14px;border-radius:16px;overflow:hidden;background:#eee;text-decoration:none}
-.hero img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-@media (min-width:600px){.hero img{aspect-ratio:16/10;object-position:center 30%}}
-.hero span{position:absolute;left:10px;bottom:10px;padding:5px 11px;border-radius:999px;background:rgba(20,40,30,.82);color:#fff;font-size:13px;font-weight:700}
+h2.gh{display:flex;align-items:center;gap:14px;margin:28px 0 0}h2.gh img{border-radius:12px;object-fit:cover}
+.hero{display:flex;align-items:center;gap:18px;margin:16px 0;border-radius:16px;background:#f3f1e9;overflow:hidden;text-decoration:none}
+.hero img{display:block;width:40%;max-width:190px;height:auto;aspect-ratio:3/4;object-fit:contain;background:#eae6dd}
+.hero span{padding:14px 14px 14px 0;font-size:16px;color:#284934;font-weight:700;word-break:keep-all}
+.hero span:after{content:"상품 자세히 보기 →";display:block;font-size:13px;margin-top:10px;font-weight:500}
 .ans .q{display:block;margin-bottom:6px;font-size:15px;color:var(--accent);font-weight:800}
 figure.vis{margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
 figure.vis svg{display:block;width:100%;max-width:420px;margin:0 auto;height:auto;font-family:inherit}
@@ -655,7 +663,7 @@ const topBar = `<div class="top"><a href="/">꽃안부</a><a href="tel:1577-2286
 const byline = `<p class="by">꽃안부 · 1993년부터 경기 시흥 꽃집 · <time datetime="${UPDATED}">${UPDATED}</time> 확인</p>`;
 const foot = (more) => `<p class="foot">${more}<br>${esc(SHOP_LINE)}</p>`;
 
-function head(title, desc, canon, extra) {
+function head(title, desc, canon, extra, cover = "/photos/pages/florist-bench.jpg") {
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -669,7 +677,7 @@ function head(title, desc, canon, extra) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}">
-<meta property="og:image" content="${BASE}/og_preview.png">
+<meta property="og:image" content="${BASE}${esc(cover)}">
 <meta property="article:modified_time" content="${UPDATED}">
 <meta name="theme-color" content="#1f4733">
 <link rel="icon" href="/favicon.ico">
@@ -677,7 +685,7 @@ function head(title, desc, canon, extra) {
 ${extra}
 <script src="/va.js?v=20261025a" defer></script>
 <script src="/supabase-config.js" defer></script>
-<script src="/sent-strip.js?v=20261127" defer></script>
+
 </head>`;
 }
 
@@ -701,12 +709,12 @@ export function guideHtml(g) {
   const rel = g.related.map((s) => { const x = GUIDES.find((y) => y.slug === s); if (!x) throw new Error(`${g.slug}: 없는 질문 ${s}`); return `<a href="/guide/${x.slug}">${esc(hd(x))}</a>`; }).join("");
   const who = g.who ? `<section class="sec"><h2>누구에게 보내나요</h2><dl class="kv cmp wh">${g.who.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fill(v)}</dd>`).join("")}</dl></section>` : "";
   const from = byCat(g.cta[2])[0];
-  return head(g.title, answer, url, ld(faq) + "\n" + ld(crumbs([g.q, url]))) + `
+  return head(g.title, answer, url, ld(faq) + "\n" + ld(crumbs([g.q, url])), heroOf(g)?.photos[0]) + `
 <body><div class="w">
 ${topBar}
 <h1>${esc(hd(g))}</h1>
 ${byline}
-<div data-sent-slide="${esc(g.cta[2])}">${hero(g)}</div>
+${hero(g)}
 <div class="box ans"><b class="q">Q. ${esc(g.q)}</b><p>${fill(g.a)}</p></div>
 ${VIS[g.slug] ? VIS[g.slug]() : ""}
 ${who}
@@ -720,6 +728,7 @@ ${foot(`<a href="/guide/">꽃 보내기 안내</a> · <a href="/prices">전체 �
 `;
 }
 
+const groupCover = { "슬픈 날":"WC-01", "기쁜 날":"WG-03", "회사·거래처":"OR-008", "가족·연인":"BQ-008", "친구·모임":"BS-008" };
 export function guideIndexHtml() {
   const url = `${BASE}/guide/`;
   const title = "꽃 보내기 안내 — 꽃 선물 묻고 답하기 | 근조화환·개업 화분·결혼식 화환·생일 꽃 | 꽃안부";
@@ -737,7 +746,7 @@ ${topBar}
 ${byline}
 <p class="lead" style="margin-top:10px">슬픈 날, 기쁜 날, 회사 일로, 가족과 친구에게. 꽃을 보낼 때 많이 묻는 질문에 짧게 답했어요. 더 궁금한 건 ${tel}으로 전화 주세요.</p>
 <div class="top1"><a href="/guide/${sd.slug}">${esc(hd(sd))}<span>${first(sd)}</span></a></div>
-${GROUPS.map(([name, l]) => `<h2 class="gh">${esc(name)}</h2><ul class="gl">${l.map((s) => GUIDES.find((g) => g.slug === s)).map((g) => `<li><a href="/guide/${g.slug}">${esc(hd(g))}</a><p>${first(g)}</p></li>`).join("")}</ul>`).join("\n")}
+${GROUPS.map(([name, l]) => `<h2 class="gh"><img loading="lazy" width="64" height="72" alt="" src="${esc(prod(groupCover[name]).photos[0])}">${esc(name)}</h2><ul class="gl">${l.map((s) => GUIDES.find((g) => g.slug === s)).map((g) => `<li><a href="/guide/${g.slug}">${esc(hd(g))}</a><p>${first(g)}</p></li>`).join("")}</ul>`).join("\n")}
 <a class="go" href="/prices">전체 상품 가격 보기</a>
 ${foot(`<a href="/">처음으로</a> · <a href="/faq">자주 묻는 것</a> · <a href="/ribbon/">리본 문구 모음</a> · <a href="/funeral/">전국 장례식장 근조화환</a>`)}
 </div></body></html>
