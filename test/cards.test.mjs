@@ -477,3 +477,27 @@ test("sanitizeCard: 청첩장 새 디자인 6개와 디자인마다 카톡 그�
   assert.match(cardImage(sanitizeCard({ ...FUN, theme: "lotus" }).data), /card-f-lotus\.png$/);
   assert.deepEqual(sanitizeCard({ ...WED, ty: "t", ord: ["gal", "msg", "acc"] }).data.ord, ["gal", "msg"]);
 });
+
+import { cardForOrder } from "../lib/cards.mjs";
+test("꽃안부 링크는 공개 중인 카드에서 배송 정보만 읽는다", async () => {
+  const link = "https://floweranbu.co.kr/c/Ab3xK9q?ref=example";
+  let data = { ...FUN, outDate:"2099-12-10", acc:[{no:"000"}] };
+  let expires_at = FUTURE;
+  await withFetch(fakeFetch([["GET", /\/cards\?/, () => ({ body:[row({data, expires_at})] })]]), async () => {
+    assert.equal(await cardForOrder("https://other.example/c/Ab3xK9q",ENV),null);
+    const f = (await cardForOrder(link,ENV)).result;
+    assert.equal(f.recipientName,FUN.name);
+    assert.equal(f.chiefMourner,"김민준");
+    assert.equal(f.date,data.outDate);
+    assert.equal(f.venueDetail,FUN.room);
+    assert.ok(!("acc" in f));
+    data={k:"w",g:"김신랑",b:"이신부",venue:"예식장",date:"2099-01-01",time:"12:00"};
+    assert.equal((await cardForOrder(link,ENV)).result.recipientName,"김신랑·이신부");
+    for (const x of [{noWreath:1},{nb:1},{ty:"t"},{date:"2020-01-01"}]) {
+      const saved=data; data={...saved,...x};
+      assert.ok((await cardForOrder(link,ENV)).error); data=saved;
+    }
+    expires_at=PAST;
+    assert.ok((await cardForOrder(link,ENV)).error);
+  })();
+});

@@ -133,6 +133,7 @@ ${extra}
 // 페이지 그림(11/30, 제미나이로 뽑은 photos/pages/*.jpg). 처음엔 만든 파일에 손으로 넣었는데, 다시 만들면 지워져서 여기로 옮겼다.
 const pagePic = (src, alt) => `<figure class="pg-pic" style="margin:14px 0 6px;"><img src="${src}" alt="${alt}" width="1080" height="810" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;border-radius:12px"></figure>`;
 const PAGE_PIC = {
+  wedding: '<figure style="margin:16px 0;display:flex;gap:16px;align-items:center"><img src="/photos/products/WG-01_1.jpg" alt="축하화환 양쪽 분홍 리본" width="114" height="152" style="border-radius:12px;object-fit:contain"><figcaption>한쪽에는 축하 문구를,<br>다른 쪽에는 보내는 분의 이름을 적어요.</figcaption></figure>',
   faq: pagePic("/photos/pages/florist-bench.jpg", "꽃 작업대에서 꽃을 다듬는 손"),
   condolence: pagePic("/photos/pages/funeral-hall-door.jpg", "장례식장 빈소 앞에 놓인 근조화환"),
   celebration: pagePic("/photos/pages/opening-wreath-shop.jpg", "새로 연 가게 앞에 놓인 개업 축하화환"),
@@ -368,7 +369,7 @@ export function ribbonHtml(pg) {
     { "@type": "ListItem", position: 1, name: "꽃안부", item: BASE + "/" },
     { "@type": "ListItem", position: 2, name: "리본 문구", item: BASE + "/ribbon/" },
     { "@type": "ListItem", position: 3, name: pg.h1, item: url } ] };
-  const others = RIBBON_PAGES.filter((x) => x.slug !== pg.slug).map((x) => `<a href="/ribbon/${x.slug}">${esc(x.h1)}</a>`).join(" · ");
+  const others = RIBBON_PAGES.filter((x) => x.slug !== pg.slug).map((x) => `<a style="display:flex;align-items:center;gap:10px;border-radius:14px" href="/ribbon/${x.slug}"><img alt="" width="54" height="72" style="object-fit:contain;border-radius:8px" src="/photos/products/${x.slug==="condolence"?"WC-01":x.slug==="wedding"?"WG-01":"WG-03"}_1.jpg">${esc(x.h1)}</a>`).join(" · ");
   const from = range(pg.cta[2]);
   return head(pg.title, pg.desc, url, ld(crumb) + `\n<style>${RIBBON_CSS}</style>`) + `
 <body><div class="w">
@@ -391,7 +392,7 @@ export function ribbonIndexHtml() {
 ${topBar}
 <h1>화환 리본 문구 모음</h1>
 <p class="lead">꽃안부 주문서에서 고를 수 있는 문구를 자리별로 모았어요. 마음에 드는 문구를 눌러 복사할 수 있어요.</p>
-<div class="jump" style="margin-top:18px">${RIBBON_PAGES.map((x) => `<a href="/ribbon/${x.slug}">${esc(x.h1)}</a>`).join("")}</div>
+<div class="jump" style="margin-top:18px">${RIBBON_PAGES.map((x) => `<a style="display:flex;align-items:center;gap:10px;border-radius:14px" href="/ribbon/${x.slug}"><img alt="" width="54" height="72" style="object-fit:contain;border-radius:8px" src="/photos/products/${x.slug==="condolence"?"WC-01":x.slug==="wedding"?"WG-01":"WG-03"}_1.jpg">${esc(x.h1)}</a>`).join("")}</div>
 ${footHtml(`<a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a> · <a href="/funeral/">전국 장례식장 근조화환</a>`)}
 </div></body></html>
 `;
@@ -514,7 +515,7 @@ export function wordsHtml(pg) {
     articleSection: sections.map(([g]) => g) };
   const [ctaLabel, ctaHref, ctaCat] = pg.cta();
   const from = ctaCat ? range(ctaCat) : null;
-  const others = WORDS_PAGES.filter((x) => x.slug !== pg.slug && x.group === pg.group).map((x) => `<a href="/words/${x.slug}">${esc(x.h1)}</a>`).join("");
+  const others = WORDS_PAGES.filter((x) => x.slug !== pg.slug && x.group === pg.group).map((x) => `<a style="display:flex;align-items:center;gap:9px;border-radius:14px" href="/words/${x.slug}"><img alt="" width="42" height="48" loading="lazy" style="object-fit:cover;border-radius:8px" src="${esc(sale(WORDS_PIC[x.slug]?.hero[0] || ({obituary:"WC-04","funeral-thanks":"WC-03","wedding-invitation":"BQ-006","wedding-thanks":"BS-003"})[x.slug])?.photos[0] || "/photos/pages/florist-bench.jpg")}">${esc(x.h1)}</a>`).join("");
   const pic = WORDS_PIC[pg.slug];
   const og = pic && sale(pic.hero[0]) ? BASE + sale(pic.hero[0]).photos[0] : undefined;
   const ribbon = pic && pic.rib ? `<h2>리본은 이렇게 달려요</h2>${ribbonSvg(...pic.rib)}` : "";
@@ -524,9 +525,9 @@ export function wordsHtml(pg) {
 ${topBar}
 <h1>${esc(pg.h1)}</h1>
 <p class="lead">${esc(pg.lead)}</p>
-${pic ? heroPhoto(...pic.hero) : ""}
 ${sections.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
 ${ribbon}
+${pic ? heroPhoto(...pic.hero) : ""}
 ${picks}
 <a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>
 <h2>${esc(pg.group)}에 쓰는 다른 글귀</h2>
@@ -545,7 +546,7 @@ export function wordsIndexHtml() {
 ${topBar}
 <h1>글귀 모음</h1>
 <p class="lead">문자와 카드에 쓰는 글을 자리별로 모았어요. 마음에 드는 글을 눌러 복사할 수 있어요.</p>
-${groups.map((g) => `<h2>${esc(g)}</h2><div class="jump" style="margin-top:10px">${WORDS_PAGES.filter((x) => x.group === g).map((x) => `<a href="/words/${x.slug}">${esc(x.h1)}</a>`).join("")}</div>`).join("\n")}
+${groups.map((g) => `<h2>${esc(g)}</h2><div class="jump" style="margin-top:10px">${WORDS_PAGES.filter((x) => x.group === g).map((x) => `<a style="display:flex;align-items:center;gap:9px;border-radius:14px" href="/words/${x.slug}"><img alt="" width="42" height="48" loading="lazy" style="object-fit:cover;border-radius:8px" src="${esc(sale(WORDS_PIC[x.slug]?.hero[0] || ({obituary:"WC-04","funeral-thanks":"WC-03","wedding-invitation":"BQ-006","wedding-thanks":"BS-003"})[x.slug])?.photos[0] || "/photos/pages/florist-bench.jpg")}">${esc(x.h1)}</a>`).join("")}</div>`).join("\n")}
 <a class="go" href="/msg">이름 넣어 문자 만들기</a>
 ${footHtml(`<a href="/ribbon/">리본 문구 모음</a> · <a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/prices">전체 상품 가격</a> · <a href="/faq">자주 묻는 것</a>`)}
 </div></body></html>

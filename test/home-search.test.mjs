@@ -80,3 +80,12 @@ test("전체상품 주소와 제목", () => {
   assert.equal(S.label(S.analyze("화환 10만원", P)), "화환 · 10만원대");
   assert.equal(S.label(S.analyze("7만원 이하", P)), "7만원 이하");
 });
+
+test("링크로 시작하는 부고 문자도 뒷부분을 보존한다", () => {
+  const url="https://notice.example/123";
+  const text=url+" 빈소 예시병원 5호실";
+  assert.equal(S.inviteBody(text).url,url);
+  assert.equal(S.inviteBody(text).text,text);
+  assert.equal(S.inviteBody(url+".").text,undefined);
+  assert.equal(S.inviteBody("청첩장 안내").url,undefined);
+});

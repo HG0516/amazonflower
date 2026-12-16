@@ -1137,7 +1137,7 @@
     <div class="af-linkbar" id="afLinkbar">
       <div class="af-lb-title">부고장·청첩장 링크로 채우기 <span>(선택)</span></div>
       <div class="af-lb-row">
-        <input type="text" inputmode="url" placeholder="링크 붙여넣기" oninput="var b=this.nextElementSibling;b.disabled=!this.value.trim();" />
+        <input type="text" inputmode="url" placeholder="링크나 받은 문자 붙여넣기" oninput="var b=this.nextElementSibling;b.disabled=!this.value.trim();" />
         <button type="button" disabled onclick="afLinkParse()">자동입력</button>
       </div>
       <div class="af-lb-msg"></div>
@@ -1984,11 +1984,9 @@ async function runParse(){
   // 시작 칸 판단(10/20, home-search.js): 글 안의 링크 → 꽃·가격은 전체상품 검색 → 상황 말은 아래 사연 주문서 → 그 밖은 전체상품 검색
   const a = window.AF_SEARCH ? AF_SEARCH.analyze(val, window.PRODUCTS||[]) : {kind: isUrl(val) ? "link" : "occasion", url: val};
   const url = a.kind==="link" ? a.url : "";
-  if(/amazonflower\.vercel\.app/i.test(url) || (url && url.replace(/^https?:\/\//,'').replace(/[\/?#].*$/,'')===location.host)){
-    return showErr(err,"이건 이 사이트 주소예요. 받으신 청첩장·부고 링크나 행사 내용을 넣어 주세요.");
-  }
   if(a.kind==="product" || a.kind==="other"){ location.href=AF_SEARCH.catalogUrl(afSugBand==="all"?Object.assign({},a,{min:0,max:0}):a, afSugBand==="all"?"":afSugBand); return; }
   // 링크를 못 읽어 문자를 붙여넣은 경우에도 처음 링크는 사장님께 같이 가게 붙여 둔다(10/30).
+  if(url) window.__afLastLink="";
   order.src = (window.__afLastLink && val.indexOf(window.__afLastLink)<0) ? window.__afLastLink+"\n"+val : val;
   // 링크가 아니면 먼저 사연 기반 추천(생신·기념일·개업·승진 등)을 시도
   if(!url){
@@ -1999,16 +1997,15 @@ async function runParse(){
   const ask=async body=>{
     const res=await fetch("/api/parse-url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const data=await res.json();
-    if(!res.ok) throw new Error(data.error||"분석에 실패했습니다.");
+    if(!res.ok) throw Object.assign(new Error(data.error||"분석에 실패했습니다."),{code:data.code});
     return data.result;
   };
   try{
-    let r;
-    // 글과 링크가 섞여 왔으면 링크 페이지를 먼저 읽고, 못 읽으면 붙여넣은 글 전체로 다시 읽는다(카톡 부고 문자에 이름·장소가 같이 있는 경우).
-    if(url){ try{ r=await ask(val===url?{url}:{url,text:val}); }catch(e){ if(val===url) throw e; r=await ask({text:val}); } }
-    else r=await ask({text:val});
+    // 링크와 안내 문자를 한 번에 보낸다. 서버가 링크 열기 실패 시 문자로 이어서 읽는다.
+    const r=await ask(window.AF_SEARCH?.inviteBody ? AF_SEARCH.inviteBody(val) : url ? {url,text:val} : {text:val});
+    window.__afLastLink="";
     applyParsed(r);
-  }catch(e){ if(url){ window.__afLastLink=url; afShowFail(err,e.message); } else showErr(err,e.message); }
+  }catch(e){ if(e.code==="card") return showErr(err,e.message); if(url){ window.__afLastLink=url; afShowFail(err,e.message); } else showErr(err,e.message); }
   finally{ btn.disabled=false; load.classList.add("hidden"); }
 }
 // 링크를 못 읽었을 때: 안내 글만 두지 않고 캡처 올리기·문자 붙여넣기를 그 자리에서 바로(10/30 형구 "캡처나 텍스트로 줘도 된다").
@@ -2230,20 +2227,23 @@ async function afLinkParse(){
   const input=box.querySelector("input"), btn=box.querySelector("button"), msg=box.querySelector(".af-lb-msg");
   const val=(input.value||"").trim();
   if(!val){ input.focus(); return; }
-  if(/amazonflower\.vercel\.app/i.test(val)){ msg.textContent="이건 이 사이트 주소예요. 받으신 청첩장·부고 링크를 넣어 주세요."; msg.className="af-lb-msg err"; return; }
-  order.src=val;
   const old=btn.textContent; btn.disabled=true; btn.textContent="읽는 중…"; msg.textContent=""; msg.className="af-lb-msg";
   try{
-    const lm = val.match(/https?:\/\/[^\s"'<>]+/);
-    const body = isUrl(val) ? {url:val} : lm ? {url:lm[0], text:val} : {text:val};
+    const body = AF_SEARCH.inviteBody(val);
     const res=await fetch("/api/parse-url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const data=await res.json();
     if(!res.ok){ const er=new Error(data.error||"분석 실패"); er.code=data.code; throw er; }
-    const ck=afApplyToConfirm(data.result||{});
+    const r=data.result||{};
+    if(r.noWreath) throw Object.assign(new Error("화환 사양 문구가 있어요. 보내기 전에 확인해 주세요."),{code:"card"});
+    if(!r.venueName && !r.venueAddress) throw Object.assign(new Error("장소를 찾지 못했어요. 장소와 주소가 있는 문자 전체를 붙여넣거나 직접 입력해 주세요."),{code:"thin"});
+    if((/^WG-/.test(order.productCode||"") && r.type==="funeral") || (["funeral","wedding"].includes(order.type) && ["funeral","wedding"].includes(r.type) && order.type!==r.type))
+      throw Object.assign(new Error("선택한 행사와 링크의 종류가 달라요. 상품과 링크를 확인해 주세요."),{code:"card"});
+    order.src=val;
+    const ck=afApplyToConfirm(r);
     msg.textContent="✓ 받는 곳을 자동으로 채웠어요. 맞는지 한 번 더 확인해 주세요."+(ck?" "+ck:"");
     msg.className="af-lb-msg ok";
   }catch(e){
-    msg.textContent= e && e.code==="thin" ? e.message : "자동으로 못 읽었어요. 아래에 직접 입력해 주세요.";
+    msg.textContent= e && ["thin","card"].includes(e.code) ? e.message : "자동으로 못 읽었어요. 아래에 직접 입력해 주세요.";
     msg.className="af-lb-msg err";
   }finally{ btn.disabled=false; btn.textContent=old; }
 }
@@ -2265,16 +2265,17 @@ function afApplyToConfirm(r){
   afNameNote = r.nameCheck || "";
   if(r.type==="funeral" || order.type==="funeral") afMournerPick(r.mourners);
   afNameCheck(); afOutLine();
-  return afCheckMarks(r.check);
+  const check=afCheckMarks(r.check);
   // 결혼으로 읽혔으면 신랑/신부 노출
   if(r.type==="wedding"){
-    order.type="wedding";
+    selOccasion("wedding");
     const sc=document.getElementById("sideCard"); if(sc){ sc.classList.remove("hidden"); }
     const oc=document.getElementById("occasionChips"); if(oc) oc.style.display="none";
     const sch=document.getElementById("sideChips"); if(sch) sch.style.display="flex";
     renumber(true);
   }
   setTimeout(dtRender,0);
+  return check;
 }
 
 // ── 상품 카탈로그 ─────────────────────────────────────────
@@ -5240,7 +5241,7 @@ function handleWorderParam(){
   Object.assign(order,{
     type: isFun?"funeral":(isWed?"wedding":"unknown"), side:"",
     recipientName:P("rn"), venue:P("v"), venueDetail:P("vd"), address:P("a"),
-    date:pDate, time:pTime, timeSlot:pSlot, eventTime:et, eventDate:"", groomName:P("gn"), brideName:P("bn"), chiefMourner:P("cm"),
+    date:pDate, time:pTime, timeSlot:pSlot, eventTime:et, eventDate:isFun?(afToIsoDate(P("ed"))||""):"", groomName:P("gn"), brideName:P("bn"), chiefMourner:P("cm"),
     category:"wreath", toppings:[],
   });
   // 부고장·청첩장(/c/<id>)에서 온 주문은 '원문(대조용)' 링크로 어느 안내에서 왔는지 남긴다(파트너 코드 ref 포함, 10/8).
@@ -5274,7 +5275,7 @@ function handleWorderParam(){
   renderRecoOptions(tier);
   selTier(tier, false);
   if(isWed && (P("side")==="groom"||P("side")==="bride")) selSide(P("side"));
-  if(P("from")==="card"){ const _cs2=document.getElementById("confirmSub"); if(_cs2) _cs2.textContent="부고장·청첩장에서 받는 곳과 날짜를 채워 왔어요. 맞는지 보시고 보내는 분만 적어 주세요."; }
+  if(P("from")==="card"){ afOutLine(); const _cs2=document.getElementById("confirmSub"); if(_cs2) _cs2.textContent="부고장·청첩장에서 받는 곳과 날짜를 채워 왔어요. 맞는지 보시고 보내는 분만 적어 주세요."; }
   enterOrderMode((isFun?'근조화환':'축하화환')+' '+((_witems[tier]||{}).tab||'')+' <b>'+(((_witems[tier]||{}).price)||0).toLocaleString()+'원</b>');
   afGateOrder((isFun?'근조화환':'축하화환')+' '+escapeHtml((_witems[tier]||{}).tab||'')+' · '+(((_witems[tier]||{}).price)||0).toLocaleString()+'원');
   cleanUrl();

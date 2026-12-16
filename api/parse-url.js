@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import { askClaude, extractJson, AI_MODEL } from "../lib/ai.mjs";
 import { createRequire } from "node:module";
-import { dataUrlFor, fixParsed, frameUrls, gaonBugoText, imageUrls, kstToday, pageToText, rawHangul, scriptHangul, scriptUrls } from "../lib/parse-fix.mjs";
+import { cardForOrder } from "../lib/cards.mjs";
+import { weddingPair, dataUrlFor, fixParsed, frameUrls, gaonBugoText, imageUrls, kstToday, pageToText, rawHangul, scriptHangul, scriptUrls } from "../lib/parse-fix.mjs";
 
 // 장례식장 목록(공공데이터 1,117곳, 부고장 만들기와 같은 목록) — 자동읽기 결과의 장례식장 주소를 맞춰 본다.
 let HOMES = null;
@@ -102,6 +103,7 @@ async function fetchPageText(url) {
   const pageUrl = res.url || url;
   // 미리보기 요약·본문·페이지 안 데이터를 같이 읽는다(lib/parse-fix.mjs pageToText). 너무 길면 앞부분만(토큰 절약).
   let { text, hangul } = pageToText(html);
+  const pairs = [];
   // 화면 글자가 적으면 ① 안쪽 창(iframe, 보자기카드 미리보기처럼) ② 같은 사이트 스크립트 속 한글(직접 만든 청첩장)도 읽는다.
   if (hangul < 200) {
     const parts = [];
@@ -119,6 +121,8 @@ async function fetchPageText(url) {
           const r = await fetch(src, { headers: PAGE_HEADERS, signal: AbortSignal.timeout(5000) });
           if (!r.ok) continue;
           const js = (await r.text()).slice(0, 4_000_000);
+          const pair = weddingPair(js);
+          if (pair) pairs.push(pair);
           const t = scriptHangul(js);
           if (t) parts.push(`[스크립트 안 글자]\n${t}`);
         } catch { /* 못 읽으면 건너뛴다 */ }
@@ -130,7 +134,7 @@ async function fetchPageText(url) {
       hangul += (extra.match(/[가-힣]/g) || []).length;
     }
   }
-  return { text: text.slice(0, 10000), hangul, html, pageUrl };
+  return { text: text.slice(0, 10000), hangul, html, pageUrl, pair: pairs.length === 1 ? pairs[0] : null };
 }
 
 // 자동읽기 결과를 매번 텔레그램으로 알린다(11/30 형구 "인식할 때마다 성공했다 아니다").
@@ -807,12 +811,6 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return res
-      .status(500)
-      .json({ error: "서버에 ANTHROPIC_API_KEY가 설정되지 않았습니다." });
-  }
-
   try {
     // Vercel은 보통 req.body를 자동 파싱하지만 안전하게 처리
     let body = req.body;
@@ -822,6 +820,11 @@ export default async function handler(req, res) {
     body = body || {};
 
     const { url, text, image } = body;
+    if (typeof url === "string" && !image) {
+      const own = await cardForOrder(url);
+      if (own) return own.error ? res.status(422).json({ ...own, code: "card" }) : res.status(200).json({ ok: true, ...own });
+    }
+    if (!apiKey) return res.status(500).json({ error: "자동 읽기를 잠시 사용할 수 없어요." });
     const quiet = body.check === true;   // 주간 점검(scripts/check-invite-links.mjs)은 성공 알림을 보내지 않는다
     let page = null, how = "";
 
@@ -962,6 +965,10 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "AI 응답을 해석하지 못했습니다.", raw: ai.bad.slice(0, 300) });
     }
     const parsed = ai.parsed;
+    const pair = page?.pair;
+    if (pair && parsed?.type === "wedding" && !parsed.recipientName &&
+        (!parsed.groomName || parsed.groomName === pair.groomName) &&
+        (!parsed.brideName || parsed.brideName === pair.brideName)) Object.assign(parsed, pair);
     let result = fixParsed(parsed, sourceText, Date.now(), funeralHomes());
     // 글자로 읽었는데 칸이 비면, 시간이 남을 때 페이지 그림으로 빈 칸만 채워 본다(11/30).
     if (missingOf(result) && page && page.html && 27000 - (Date.now() - reqStart) > 12000) {
