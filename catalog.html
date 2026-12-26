@@ -128,7 +128,7 @@
   .special-note b { color: var(--accent-deep); }
   .special-cta { grid-column: 1 / -1; text-align: center; font-size: var(--fs-body); min-height: 52px; display: flex; align-items: center; justify-content: center; }
   /* 사진 크게 보기(라이트박스) — 특별제작·웨딩·근조바구니 사진 탭 시 */
-  .special-photo img, .wed-item img { cursor: zoom-in; }
+  .special-photo img, .wed-item img, .pm-photo img { cursor: zoom-in; }
   .imglb { position: fixed; inset: 0; z-index: 10005; background: rgba(31,29,24,.9); display: flex; align-items: center; justify-content: center; padding: 12px; }
   .imglb.hidden { display: none; }
   .imglb img { max-width: 100%; max-height: 92vh; object-fit: contain; border-radius: var(--radius); }
@@ -408,7 +408,9 @@
 
   /* ── 장바구니 FAB + 하단 시트 ── */
   .cart-all{display:block;width:100%;margin:10px 0 8px;padding:15px;border:none;border-radius:var(--radius);background:var(--accent);color:#fff;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer;}
-  .cart-fab { position: fixed; right: 16px; bottom: 74px; z-index: 45; height: 52px; padding: 0 18px; border-radius: var(--radius-pill); border: none; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; font-family: var(--font-body); cursor: pointer; box-shadow: 0 3px 12px rgba(31,29,24,.28); display: flex; align-items: center; gap: 8px; }
+  .search-row { display:flex; align-items:center; gap:8px; }
+  .searchbar { flex:1; min-width:0; }
+  .cart-fab { height: 48px; padding: 0 10px; border-radius: var(--radius-pill); border: none; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; font-family: var(--font-body); cursor: pointer; box-shadow: 0 3px 12px rgba(31,29,24,.28); display: flex; align-items: center; gap: 8px; }
   .cart-fab.hidden { display: none; }
   .cart-badge { min-width: 20px; height: 20px; border-radius: var(--radius-pill); background: var(--accent); color: #fff; font-size: var(--fs-caption); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
   .cart-drawer { position: fixed; inset: 0; z-index: 70; background: rgba(31,29,24,.5); display: none; align-items: flex-end; justify-content: center; }
@@ -453,6 +455,16 @@
     .grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
     .gallery-grid { grid-template-columns: repeat(4, 1fr); }
   }
+  .item .price { margin-top:auto; padding-top:4px; }
+  .card-actions button { min-width:0; padding-inline:3px; font-size:14px; white-space:nowrap; min-height:44px; }
+  .card-actions .cart-add { min-width:44px; }
+  @media(max-width:360px){ .item .body { padding-inline:7px; } }
+  .pmodal, .cart-drawer { z-index:1000; }
+  .pmodal-card { overflow:hidden; max-height:92dvh; }
+  .cart-panel { overflow-y:auto; overscroll-behavior:contain; }
+  #pmodalBody { max-height:92vh; max-height:92dvh; overflow-y:auto; overscroll-behavior:contain; }
+  .pm-photo img { cursor:zoom-in; object-fit:contain; }
+  button.wphoto { display:block; width:100%; aspect-ratio:3/4; padding:0; border:0; cursor:pointer; }
 </style>
 <script src="/va.js?v=20261025a" defer></script>
 </head>
@@ -467,10 +479,11 @@
     </div>
   </header>
 
-  <div class="searchbar">
+  <div class="search-row"><div class="searchbar">
     <input id="searchInput" type="text" autocomplete="off" placeholder="꽃·식물 이름으로 검색 (예: 호접란, 벤자민, 근조)" oninput="SEARCH_FILTER=null;doSearch(this.value)" />
     <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg></span>
   </div>
+  <button id="cartFab" class="cart-fab hidden" onclick="openCart()" aria-label="장바구니 열기">장바구니 <span id="cartCount" class="cart-badge">0</span></button></div>
   <!-- 상황(경조사) 바로가기 — 상황을 고르면 어울리는 종류가 여러 개 같이 나온다 -->
   <div class="uses" id="useChips">
     <button class="use-chip" data-occ="wedding"  onclick="showOccasion('wedding')">결혼</button>
@@ -611,7 +624,7 @@
 </div>
 
 <!-- 장바구니 버튼 + 하단 시트 -->
-<button id="cartFab" class="cart-fab hidden" onclick="openCart()" aria-label="장바구니 열기">담은 상품 <span id="cartCount" class="cart-badge">0</span></button>
+
 <div id="cartDrawer" class="cart-drawer" onclick="if(event.target===this)closeCart()">
   <div class="cart-panel" role="dialog" aria-modal="true" aria-label="장바구니">
     <div class="cart-head"><span>장바구니</span><button class="pmodal-x" onclick="closeCart()" aria-label="닫기">✕</button></div>
@@ -653,7 +666,22 @@ const SPECIAL = {
 };
 
 // 사진 크게 보기 — 특별제작·웨딩·근조바구니 사진 탭 시 라이트박스 (고령 UX: 아무데나 눌러 닫기)
+// 상세에서 확대했을 때 뒤로 가기는 가장 위 창만 닫는다.
+function showLayer(layer){
+  history.pushState({...history.state, flowerLayer:layer}, "");
+}
+function leaveLayer(layer){
+  if(history.state?.flowerLayer===layer) history.back();
+}
+window.addEventListener("popstate", ()=>{
+  const active = !document.getElementById("imglb").classList.contains("hidden") ? "zoom" : document.getElementById("cartDrawer").classList.contains("open") ? "cart" : detailPc ? "detail" : null;
+  if(active===history.state?.flowerLayer || (active==="detail" && history.state?.flowerLayer)) return;
+  if(!document.getElementById("imglb").classList.contains("hidden")) closeLightbox();
+  else if(document.getElementById("cartDrawer").classList.contains("open")) closeCart();
+  else if(detailPc) closeDetail();
+});
 function openLightbox(src, alt){
+  showLayer("zoom");
   const lb=document.getElementById("imglb"), im=document.getElementById("imglbImg");
   if(lb.parentElement!==document.body) document.body.appendChild(lb); // 상위 스태킹 컨텍스트 탈출(로그인칩·탭바 위로)
   im.src=src; im.alt=alt||"사진 크게 보기";
@@ -662,13 +690,13 @@ function openLightbox(src, alt){
 }
 function closeLightbox(){
   document.getElementById("imglb").classList.add("hidden");
-  document.body.style.overflow="";
+  document.body.style.overflow=detailPc?"hidden":""; leaveLayer("zoom");
 }
 document.addEventListener("click", e=>{
-  const img=e.target.closest(".special-photo img, .wed-item img");
+  const img=e.target.closest(".special-photo img, .wed-item img, .pm-photo img");
   if(img && img.src) openLightbox(img.src, img.alt);
 });
-document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLightbox(); });
+
 
 // 사진 자동 로드 — img 태그로 시도, 실패 시 placeholder 표시
 function photoBox(srcPath, fallbackLabel, pos){
@@ -734,6 +762,7 @@ const AXES = {
 };
 const CAT_TITLE = {congrats:"축하화환", condolence:"근조화환", orchid:"난", plant:"관엽·식물", basket:"꽃다발·꽃바구니"};
 const catAxis = (cat)=> cat==="bouquet"||cat==="basket" ? "basket" : cat; // 상품 cat → 탭키
+const bandLabel = b => ({"5만대":"7만원 미만","7만대":"7만~9만원 미만","9만대":"9만원대","10만↑":"10만원 이상"})[b] || b;
 const BANDS = ["5만대","7만대","9만대","10만↑"];
 const BAND_ORDER = {"5만대":0,"7만대":1,"9만대":2,"10만↑":3};
 let currentCat = "basket", currentSub = "", currentBand = "", currentSort = "pop";
@@ -923,7 +952,7 @@ function productCard(p, sizeWord){
           ${((p.cat==="bouquet"||p.cat==="basket")&&p.subtitle)
             ? `<div><span class="kind-chip">${esc(p.subtitle)}</span></div>`
             : ((p.subtitle||FEATURE[p.name])?`<div class="nm-sub">${esc(p.subtitle||FEATURE[p.name])}</div>`:"")}
-          <div class="meta"><span class="band-tag">${esc(p.band)}</span>${sizeTag}${cutTag}</div>
+          <div class="meta">${sizeTag}${cutTag}</div>
           <div class="price">${p.price.toLocaleString()}원</div>${feeNote(p)?`<div class="fee-note">추가지역 배송비 별도 · 주소 넣으면 자동 계산</div>`:""}
           ${sold
             ? `<button class="order" disabled>${esc(p.status)}</button>`
@@ -991,7 +1020,7 @@ function groupCard(g){
           ${allSold
             ? `<button class="order" disabled>품절</button>`
             : `<div class="card-actions">
-                 <button class="order" onclick="openGroup('${nm}')">고르기 →</button>
+                 <button class="order" onclick="openGroup('${nm}')">고르기</button>
                  <button class="cart-add" onclick="openGroup('${nm}')">담기</button>
                </div>`}
           <button class="share-btn" onclick="shareItem('${esc(rep.pc)}')">공유하기</button>
@@ -1012,7 +1041,7 @@ function galleryHTML(key, filterSub){
       + subs.map(s=>`<button class="gf ${filterSub===s?'on':''}" onclick="setGalFilter('${key}','${escapeJs(s)}')">${esc(s)} ${items.filter(i=>i.sub===s).length}</button>`).join("")
       + `</div>`;
   }
-  const cards = show.map(i=>`<div class="gcard" onclick="pickFromGallery('${key}','${esc(i.pc||"")}')" title="이 느낌으로 주문하기"><div class="gp"><img src="${esc(i.f)}" alt="${esc(i.nm)}" loading="lazy"></div><div class="gn">${esc(i.nm)}${i.pc?'<br><span style="font-size: var(--fs-caption);color:var(--accent);font-weight:700;">바로 주문 가능</span>':''}</div></div>`).join("");
+  const cards = show.map(i=>`<div class="gcard" onclick="pickFromGallery(this,'${esc(i.pc||"")}')" title="사진 자세히 보기"><div class="gp"><img src="${esc(i.f)}" alt="${esc(i.nm)}" loading="lazy"></div><div class="gn">${esc(i.nm)}${i.pc?'<br><span style="font-size: var(--fs-caption);color:var(--accent);font-weight:700;">바로 주문 가능</span>':''}</div></div>`).join("");
   return `<div class="gallery-wrap">
     <div class="gallery-head"><div class="gallery-title">보유 종류 둘러보기</div><div class="gallery-count">${items.length}종</div></div>
     <div class="gallery-sub">실제 보유·제작 가능한 ${CAT_TITLE[key]}입니다. 마음에 드는 느낌을 누르면 위 가격대로 이동해요 — 가격대를 고르고 주문하거나, 전화로 “이런 걸로” 말씀해 주세요.</div>
@@ -1063,14 +1092,10 @@ function pickCat(k){
 }
 
 // 갤러리/검색 사진 클릭 → 해당 카테고리 가격대로 이동
-function pickFromGallery(key, pc){
-  // 사진이 판매상품과 연결돼 있으면(pc) 그 상품 주문으로 바로 — "이 사진 그대로 주문"
-  if(pc && (window.PRODUCTS||[]).some(p=>p.pc===pc)){ location.href="/?pc="+encodeURIComponent(pc)+(window.AF_GIFT_Q||""); return; }
-  const si=document.getElementById("searchInput"); if(si) si.value="";
-  doSearch("");
-  showCat(key);
-  const cat=document.getElementById("catArea");
-  if(cat){ cat.scrollIntoView({behavior:"smooth", block:"start"}); }
+function pickFromGallery(card, pc){
+  if(pc && PRODUCTS.some(p=>p.pc===pc)) return openDetail(pc);
+  const img=card.querySelector("img");
+  if(img) openLightbox(img.src,img.alt);
 }
 
 // 부모님이 관리자 페이지(/admin)에서 올린 사진을 Supabase에서 읽어와 갤러리에 합침.
@@ -1383,7 +1408,7 @@ function renderWreath(key){
   if (care) html += `<div class="season-care">${esc(care)}</div>`;
   html += `<div class="wreath-grid">` + products.map((p,i)=>`
       <div class="wcard">
-        <div class="wphoto"><img src="${esc(p.photos[0]||"")}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<div style=&quot;display:flex;align-items:center;justify-content:center;height:100%;color:#9e9a8f;font-size: var(--fs-caption);&quot;>사진 준비 중</div>'"></div>
+        <button type="button" class="wphoto" onclick="openDetail('${esc(p.pc)}')"><img src="${esc(p.photos[0]||"")}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<div style=&quot;display:flex;align-items:center;justify-content:center;height:100%;color:#9e9a8f;font-size: var(--fs-caption);&quot;>사진 준비 중</div>'"></button>
         <div class="wbody">
           <div class="wtier">${esc(p.name)}</div>
           <div class="wprice">${p.price.toLocaleString()}원</div>${feeNote(p)?`<div class="fee-note">추가지역 배송비 별도</div>`:""}
@@ -1394,7 +1419,7 @@ function renderWreath(key){
     // 근조 탭: 근조 바구니 카드를 근조화환 그리드에 통합 (26.7.14 — 별도 섹션·근조오브제 삭제)
     + (key==="condolence" ? `
       <div class="wcard">
-        <div class="wphoto">${photoBox("특별제작/근조바구니_기본.jpg")}</div>
+        <button type="button" class="wphoto" aria-label="근조바구니 확대" onclick="openLightbox(this.querySelector('img').src,'근조바구니')">${photoBox("특별제작/근조바구니_기본.jpg")}</button>
         <div class="wbody">
           <div class="wtier">근조 바구니</div>
           <div class="wprice">70,000원~</div>
@@ -1428,7 +1453,7 @@ function renderBandChips(){
   if(bands.length<=1){ el.innerHTML=""; return; }
   el.innerHTML = `<span class="frow-label">가격대</span><div class="frow-pills">`
     + `<button class="fpill ${!currentBand?"on":""}" onclick="setBand('')">전체</button>`
-    + bands.map(b=>`<button class="fpill ${currentBand===b?"on":""}" onclick="setBand('${b}')">${b}</button>`).join("")
+    + bands.map(b=>`<button class="fpill ${currentBand===b?"on":""}" onclick="setBand('${b}')">${bandLabel(b)}</button>`).join("")
     + `</div>`;
 }
 function renderSortBar(){
@@ -1523,7 +1548,7 @@ function doSearch(q){
     <div class="gallery-head"><div class="gallery-title">${F ? esc(searchFilterLabel(F, q)) : "검색 결과"}</div><div class="gallery-count">${pHits.length+gHits.length}건</div></div>`;
   if(pHits.length){ html+=`<div class="gallery-sub">상품 ${pHits.length}건</div><div class="grid">`+pHits.map(p=>productCard(p)).join("")+`</div>`; }
   if(gHits.length){ html+=`<div class="gallery-sub" style="margin-top:18px;">보유 종류 ${gHits.length}건</div><div class="gallery-grid">`
-    + gHits.map(i=>`<div class="gcard" onclick="pickFromGallery('${i.key}','${esc(i.pc||"")}')" title="이 느낌으로 주문하기"><div class="gp"><img src="${esc(i.f)}" alt="${esc(i.nm)}" loading="lazy"></div><div class="gn">${esc(i.nm)}<br><span style="font-size: var(--fs-caption);color:var(--ink-faint);font-weight:400;">${CAT_TITLE[i.key]||""}</span></div></div>`).join("")+`</div>`; }
+    + gHits.map(i=>`<div class="gcard" onclick="pickFromGallery(this,'${esc(i.pc||"")}')" title="사진 자세히 보기"><div class="gp"><img src="${esc(i.f)}" alt="${esc(i.nm)}" loading="lazy"></div><div class="gn">${esc(i.nm)}<br><span style="font-size: var(--fs-caption);color:var(--ink-faint);font-weight:400;">${CAT_TITLE[i.key]||""}</span></div></div>`).join("")+`</div>`; }
   if(!pHits.length && !gHits.length){ html+=`<div class="gempty">“${esc(q)}” 검색 결과가 없어요.<br>아래에서 골라보시거나 전화로 편하게 주문하세요.
       <div class="uses" style="justify-content:center;margin-top:14px;">
         ${[["condolence","근조화환"],["congrats","축하화환"],["basket","꽃다발·바구니"],["plant","관엽·식물"],["orchid","난"]].map(([k,l])=>`<button class="use-chip" onclick="document.getElementById('searchInput').value='';doSearch('');showCat('${k}')">${l}</button>`).join("")}
@@ -1541,7 +1566,7 @@ function searchFilterLabel(F, q){
   if(F.cats.length===2 && F.cats.includes("condolence") && F.cats.includes("congrats")) bits.push("화환");
   else if(F.cats.length) bits.push(F.cats.map(c=>SEARCH_CAT_KO[c]||c).join("·"));
   else if(q) bits.push(q);
-  if(F.band) bits.push(F.band);
+  if(F.band) bits.push(bandLabel(F.band));
   else if(F.min && F.max) bits.push((F.max-F.min+1)%10000===0 && [10000,50000].includes(F.max-F.min+1) ? m(F.min)+"원대" : m(F.min)+"~"+m(F.max)+"원");
   else if(F.max) bits.push(m(F.max)+"원 이하");
   else if(F.min) bits.push(m(F.min)+"원 이상");
@@ -1617,44 +1642,48 @@ function goOrderPc(pc){ location.href = "/?pc="+encodeURIComponent(pc)+AF_GIFT_Q
 let detailPc=null, detailIdx=0;
 function openDetail(pc){
   const p=PRODUCTS.find(x=>x.pc===pc); if(!p) return;
-  detailPc=pc; detailIdx=0; renderDetail();
+  groupSel=null; detailPc=pc; detailIdx=0; renderDetail();
+  showLayer("detail");
   document.getElementById("pmodal").classList.remove("hidden");
   document.body.style.overflow="hidden";
   // 새로 여는 창은 맨 위에서 시작해야 한다(앞서 본 상품의 스크롤이 남아 있으면 안 됨)
-  const card=document.querySelector("#pmodal .pmodal-card"); if(card) card.scrollTop=0;
+  const card=document.querySelector("#pmodalBody"); if(card) card.scrollTop=0;
 }
-function closeDetail(){ document.getElementById("pmodal").classList.add("hidden"); document.body.style.overflow=""; detailPc=null; }
+function closeDetail(){ document.getElementById("pmodal").classList.add("hidden"); document.body.style.overflow=""; detailPc=null; groupSel=null; leaveLayer("detail"); }
 function detailNav(d){
   const p=PRODUCTS.find(x=>x.pc===detailPc); if(!p) return;
   const n=(p.photos&&p.photos.length)||1; detailIdx=(detailIdx+d+n)%n;
-  keepModalScroll(renderDetail);
+  keepModalScroll(groupSel ? renderGroupDetail : renderDetail);
 }
 /** 상세창의 스크롤 위치를 지켜준다 — innerHTML 을 통째로 갈아끼우면 맨 위로 튄다.
  *  사진 넘김·장바구니 담기처럼 '읽던 자리에서' 누르는 동작이라 튀면 매번 다시 내려와야 한다. */
 function keepModalScroll(fn){
-  const card=document.querySelector("#pmodal .pmodal-card");
+  const card=document.querySelector("#pmodalBody");
   const keep=card?card.scrollTop:0;
   fn();
   if(card) card.scrollTop=keep;
 }
 
+function photoNav(photos){
+  return photos.length>1
+    ? `<button class="pm-nav prev" onclick="detailNav(-1)" aria-label="이전 사진">‹</button><button class="pm-nav next" onclick="detailNav(1)" aria-label="다음 사진">›</button><div class="pm-dots">${photos.map((_,i)=>`<span class="pm-dot ${i===detailIdx?'on':''}"></span>`).join("")}</div>`
+    : "";
+}
 function renderDetail(){
   const p=PRODUCTS.find(x=>x.pc===detailPc); if(!p) return;
   const photos=(p.photos&&p.photos.length)?p.photos:[""];
   const sold=p.status&&p.status!=="판매중";
   const inCart=getCart().some(i=>i.pc===p.pc);
   const kind=CAT_TITLE[catAxis(p.cat)]||"";
-  const sizeTag=(p.cat==="plant"&&p.size)?`<span class="size-tag">H${p.size.h}×W${p.size.w}</span>`:"";
+  const sizeTag=(p.cat==="plant"&&p.size)?`<span class="size-tag">높이 ${cmH(p.size.h)} × 폭 ${cmH(p.size.w)}cm</span>`:"";
   const img=photos[detailIdx]||"";
-  const nav=photos.length>1
-    ? `<button class="pm-nav prev" onclick="detailNav(-1)" aria-label="이전 사진">‹</button><button class="pm-nav next" onclick="detailNav(1)" aria-label="다음 사진">›</button><div class="pm-dots">${photos.map((_,i)=>`<span class="pm-dot ${i===detailIdx?'on':''}"></span>`).join("")}</div>`
-    : "";
+  const nav=photoNav(photos);
   document.getElementById("pmodalBody").innerHTML=`
     <div class="pm-photo"><img src="${esc(img)}" alt="${esc(p.name)}" onerror="this.outerHTML='<div class=&quot;pm-noimg&quot;>사진 준비 중</div>'">${nav}</div>
     <div class="pm-body">
       <div class="pm-nm">${esc(p.name)}</div>
       ${(p.subtitle||FEATURE[p.name])?`<div class="pm-sub">${esc(p.subtitle||FEATURE[p.name])}</div>`:""}
-      <div class="pm-meta"><span class="band-tag">${esc(p.band)}</span>${sizeTag}<span class="size-tag">${esc(kind)}</span></div>
+      <div class="pm-meta">${sizeTag}<span class="size-tag">${esc(kind)}</span></div>
       <div class="pm-price">${p.price.toLocaleString()}원</div>
       ${feeNote(p)?`<div class="fee-note">추가지역은 배송비 1만~3만 원이 더해져요. 주문서에 주소를 넣으면 지역에 맞는 금액이 자동으로 들어가요.</div>`:""}
       ${originHtml(p.cat)}
@@ -1680,7 +1709,7 @@ function originHtml(cat){
     : "생화·계절꽃·그린소재는 국내산과 수입산(중국·베트남·콜롬비아 등)을 함께 써요.";
   return `<details class="origin-mini"><summary>원산지 · 국내산·수입산 혼용</summary><p>${body} 꽃 수급에 따라 달라질 수 있고, 받으시는 상품의 포장재·영수증 등에 원산지를 표시해 보내드려요. 나라별 표는 맨 아래 '원산지 표시'에 있어요.</p></details>`;
 }
-function addToCartDetail(pc){ addToCart(pc,1); keepModalScroll(renderDetail); }
+function addToCartDetail(pc){ addToCart(pc,1); keepModalScroll(groupSel ? renderGroupDetail : renderDetail); }
 
 /* ───────── 묶인 상품 상세(가격대·색 선택) ───────── */
 // 같은 이름 상품을 상세에서 가격대→색(사진)으로 고른다. 고르면 detailPc에 단일 상품코드가 잡혀
@@ -1695,9 +1724,10 @@ function openGroup(name){
   groupSel = { list, price:list[0].price, pc:list[0].pc };
   detailPc = list[0].pc; detailIdx = 0;
   renderGroupDetail();
+  showLayer("detail");
   document.getElementById("pmodal").classList.remove("hidden");
   document.body.style.overflow="hidden";
-  const card=document.querySelector("#pmodal .pmodal-card"); if(card) card.scrollTop=0;
+  const card=document.querySelector("#pmodalBody"); if(card) card.scrollTop=0;
 }
 function pickGroupPrice(price){
   if(!groupSel) return;
@@ -1705,9 +1735,9 @@ function pickGroupPrice(price){
   const at = groupSel.list.filter(p=>p.price===price);
   groupSel.pc = at.length ? at[0].pc : groupSel.pc;
   detailPc = groupSel.pc; detailIdx = 0;
-  keepModalScroll(renderGroupDetail);   // 가격대·색을 고르는 자리에서 위로 튀면 다시 내려와야 한다
+  renderGroupDetail(); document.getElementById("pmodalBody").scrollTop=0;
 }
-function pickGroupPc(pc){ if(!groupSel) return; groupSel.pc = pc; detailPc = pc; detailIdx = 0; keepModalScroll(renderGroupDetail); }
+function pickGroupPc(pc){ if(!groupSel) return; groupSel.pc = pc; detailPc = pc; detailIdx = 0; renderGroupDetail(); document.getElementById("pmodalBody").scrollTop=0; }
 function renderGroupDetail(){
   if(!groupSel) return;
   const { list } = groupSel;
@@ -1715,7 +1745,7 @@ function renderGroupDetail(){
   const prices = [...new Set(list.map(x=>x.price))].sort((a,b)=>a-b);
   const atPrice = list.filter(x=>x.price===groupSel.price);
   const kind = CAT_TITLE[catAxis(p.cat)]||"";
-  const photo = (p.photos&&p.photos[0])||"";
+  const photo = (p.photos&&p.photos[detailIdx])||"";
   const sold = p.status && p.status!=="판매중";
   const tierTabs = prices.map((pr,i)=>{
     const w = prices.length>1 ? GRADE_WORDS[Math.min(i, GRADE_WORDS.length-1)] : "";
@@ -1727,7 +1757,7 @@ function renderGroupDetail(){
     ? atPrice.map(x=>`<button class="gcolor ${x.pc===groupSel.pc?'on':''}" onclick="pickGroupPc('${esc(x.pc)}')"><img src="${esc((x.photos&&x.photos[0])||'')}" alt="${esc(x.name)}" loading="lazy" onerror="this.style.display='none'"></button>`).join("")
     : "";
   document.getElementById("pmodalBody").innerHTML=`
-    <div class="pm-photo"><img src="${esc(photo)}" alt="${esc(p.name)}" onerror="this.outerHTML='<div class=&quot;pm-noimg&quot;>사진 준비 중</div>'"></div>
+    <div class="pm-photo"><img src="${esc(photo)}" alt="${esc(p.name)}" onerror="this.outerHTML='<div class=&quot;pm-noimg&quot;>사진 준비 중</div>'">${photoNav(p.photos||[])}</div>
     <div class="pm-body">
       <div class="pm-nm">${esc(p.name)}</div>
       ${FEATURE[p.name]?`<div class="pm-sub">${esc(FEATURE[p.name])}</div>`:""}
@@ -1746,7 +1776,7 @@ function renderGroupDetail(){
           ? `<button class="pm-order" disabled style="background:var(--ink-faint);">${esc(p.status)}</button>`
           : `<button class="pm-order" onclick="goOrderPc('${esc(p.pc)}')">${ORDER_VERB[p.cat]||ORDER_LABEL}</button>
              <div class="pm-paychips">회원가입 없이 바로 주문 · 신용카드도 돼요<span class="paychips center" aria-label="간편결제"><i class="pc pc-naver">네이버페이</i><i class="pc pc-kakao">카카오페이</i><i class="pc pc-toss">토스페이</i></span></div>
-             <button class="pm-cart" onclick="addToCartDetail('${esc(p.pc)}')">장바구니 담기</button>`}
+             ${getCart().some(i=>i.pc===p.pc) ? `<button class="pm-cart added" onclick="openCart()">장바구니 보기</button>` : `<button class="pm-cart" onclick="addToCartDetail('${esc(p.pc)}')">장바구니 담기</button>`}`}
         <button class="pm-share" onclick="shareItem('${esc(p.pc)}')">이 상품 공유하기</button>
       </div>
     </div>`;
@@ -1766,10 +1796,24 @@ function updateCartFab(){
 // 카드의 '담기' 버튼 — 담고 잠깐 피드백
 function addToCartFb(pc,btn){
   addToCart(pc,1);
-  if(btn){ btn.classList.add("added"); btn.textContent="담았어요"; setTimeout(()=>{ btn.classList.remove("added"); btn.innerHTML="담기"; },1300); }
+  if(btn){ btn.classList.add("added"); btn.textContent="담음"; setTimeout(()=>{ btn.classList.remove("added"); btn.innerHTML="담기"; },1300); }
 }
-function openCart(){ closeDetail(); renderCart(); document.getElementById("cartDrawer").classList.add("open"); document.body.style.overflow="hidden"; }
-function closeCart(){ document.getElementById("cartDrawer").classList.remove("open"); document.body.style.overflow=""; }
+function openCart(){
+  showLayer("cart");
+  renderCart();
+  document.getElementById("pmodal").classList.add("hidden");
+  document.getElementById("cartDrawer").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+function closeCart(){
+  document.getElementById("cartDrawer").classList.remove("open");
+  if(detailPc){
+    document.getElementById("pmodal").classList.remove("hidden");
+    keepModalScroll(groupSel ? renderGroupDetail : renderDetail);
+  }
+  document.body.style.overflow=detailPc?"hidden":"";
+  leaveLayer("cart");
+}
 function cartSetQty(pc,delta){ const c=getCart(); const f=c.find(i=>i.pc===pc); if(!f) return; f.qty=Math.max(1,Math.min(99,(f.qty||1)+delta)); saveCart(c); renderCart(); }
 function cartRemove(pc){ saveCart(getCart().filter(i=>i.pc!==pc)); renderCart(); }
 function cartClear(){ if(!getCart().length) return; saveCart([]); renderCart(); }
@@ -1876,6 +1920,7 @@ updateCartFab();
 // Esc 로 상세·장바구니 닫기
 document.addEventListener("keydown", e=>{
   if(e.key!=="Escape") return;
+  if(!document.getElementById("imglb").classList.contains("hidden")) return closeLightbox();
   if(document.getElementById("cartDrawer").classList.contains("open")) closeCart();
   else if(!document.getElementById("pmodal").classList.contains("hidden")) closeDetail();
 });
