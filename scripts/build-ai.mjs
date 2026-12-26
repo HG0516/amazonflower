@@ -188,6 +188,43 @@ ${footHtml(`<a href="/guide/">꽃 선물 묻고 답하기</a> · <a href="/catal
 `;
 }
 
+// 공개 주문 안내와 거래처별 비공개 서류 화면(/corp.html)을 분리한다.
+export function businessHtml() {
+  const title = "기업 경조사 화환 주문 | 부고 링크와 월 정산 · 꽃안부";
+  const desc = "받은 부고장이나 청첩장으로 회사 화환을 주문하세요. 리본에 적을 회사 이름과 도착 사진, 계산서 신청 방법을 확인할 수 있어요.";
+  const answers = [
+    ["부고나 청첩장이 사진으로 왔어요.", "주문 창에 링크를 붙여 넣거나 캡처 사진을 올려 주세요. 자동으로 채워진 장소와 시간을 확인하고 틀린 곳은 고쳐 주세요. 직접 입력해도 돼요."],
+    ["리본에는 누구 이름을 쓰나요?", "보내는 분에 회사 이름과 직함을 적어 주세요. 여럿이 보내면 ‘○○주식회사 임직원 일동’으로 적어도 돼요."],
+    ["도착 사진은 어디로 오나요?", "배송을 마치면 주문할 때 적은 연락처로 사진을 보내 드려요."],
+    ["견적서와 계산서는 어떻게 받나요?", "결제 칸에서 견적서를 인쇄하거나 PDF로 저장하세요. 계산서는 법인·단체 칸에 사업자 정보를 적어 신청하세요."],
+    ["후불이나 월 정산도 되나요?", "정기 거래처로 등록하면 가능해요. 처음 등록할 때는 꽃안부에 전화해 주세요."],
+  ];
+  const faq = { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: answers.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) };
+  return head(title, desc, BASE + "/business", ld(faq)) + `
+<body><div class="w" style="word-break:keep-all;text-wrap:pretty">
+${topBar}
+<h1>기업 경조사 화환</h1>
+<p class="lead">부고나 청첩장을 넣으면 주문서가 채워져요.</p>
+<a class="go" href="/?cat=wreath">화환 주문하기</a>
+<div class="box"><dl class="kv">
+<dt>당일 마감</dt><dd>평일 18시, 주말 16시</dd>
+<dt>배송비</dt><dd>49,000원 화환은 일부 지역에 1만~3만 원 추가</dd>
+<dt>결제</dt><dd>회원가입 없이 카드나 간편결제로 주문하세요.</dd>
+</dl></div>
+<div class="qa">${answers.map(([q, a]) => `<h2>${esc(q)}</h2><p>${esc(a)}</p>`).join("\n")}</div>
+<footer class="foot">
+<nav><a href="/ribbon/">리본 문구</a> · <a href="/prices">가격표</a> · <a href="/my">배송 조회</a></nav>
+<div>${esc(SHOP.company)} · 대표 ${esc(SHOP.owner)} · ${esc(SHOP.tel)}</div>
+<div>사업자등록번호 ${esc(SHOP.bizNo)}</div>
+<div>통신판매업 ${esc(SHOP.mailOrderNo)}</div>
+<div>${esc(SHOP.addr)}</div>
+<div>${esc(SHOP.email)}</div>
+</footer>
+</div></body></html>
+`;
+}
+
 export function faqHtml() {
   const title = "자주 묻는 것 | 꽃안부 꽃·화환 주문";
   const desc = "오늘 도착 마감, 배송비, 빈소 호실, 리본 문구, 계산서, 취소와 환불까지 꽃안부 주문 전에 많이 묻는 것을 모았어요.";
@@ -200,6 +237,7 @@ export function faqHtml() {
 ${topBar}
 <h1>자주 묻는 것</h1>
 <p class="lead">더 궁금한 건 1577-2286으로 전화 주세요.</p>
+<p><a href="/business">회사 화환 주문과 월 정산</a></p>
 ${PAGE_PIC.faq}
 <div class="qa">${FAQ.map(([q, a]) => `<h2>${esc(q)}</h2><p>${link(a)}</p>`).join("\n")}</div>
 <a class="go" href="/prices">전체 상품 가격 보기</a>
@@ -293,7 +331,7 @@ ${topBar}
 <p class="cd">모든 가격에 기본 배송비가 들어 있어요. 49,000원 화환만 거리가 먼 일부 지역으로 보낼 때 1만~3만 원이 더해져요.</p>
 <ul class="st">${cats}</ul>
 <h2>회사 이름으로 보낼 때</h2>
-<p class="cd">계산서를 발행해 드려요. 자주 보내는 회사는 후불과 월 정산 거래처로 등록할 수 있어요. <a href="/corp.html">기업 주문 안내</a></p>
+<p class="cd">계산서를 발행해 드려요. 자주 보내는 회사는 후불과 월 정산 거래처로 등록할 수 있어요. <a href="/business">기업 주문 안내</a></p>
 <h2>무료로 쓰는 것</h2>
 <ul class="st">
 <li><a href="/bugo">모바일 부고장</a>과 <a href="/wedding-card">모바일 청첩장</a>. 회원가입과 광고가 없어요.</li>
@@ -418,7 +456,7 @@ export const WORDS_PAGES = [
     desc: "부고를 받았을 때 보내는 조의 문자와 위로 문자를 조문 가기 전, 조문을 못 갈 때, 장례를 마친 뒤로 나눠 모았어요. 회사, 거래처, 친구, 가족에게 맞는 말투로 골라 복사하세요.",
     lead: "부고를 받으면 먼저 짧은 문자로 마음을 전해요. 받는 분과의 사이에 맞는 글을 골라 복사하세요.",
     sections: () => WORDS_SRC.cSit.flatMap(([s, sl]) => WORDS_SRC.cRel.filter(([r]) => (WORDS_SRC.COND[s] || {})[r]).map(([r, rl]) => [`${sl} · ${rl}`, WORDS_SRC.COND[s][r]])),
-    cta: () => ["근조화환 보내기", "/?worder=funeral&utm_source=words", "condolence"] },
+    cta: () => ["근조화환 주문하기", "/?worder=funeral&from=condolence-message", "condolence"] },
   { slug: "obituary", h1: "부고 문구와 부고장 인사말", group: "슬픈 날",
     title: "부고 문구·부고장 인사말 모음 | 기본, 가족장, 회사 부고",
     desc: "부고를 알릴 때 쓰는 문구를 기본, 짧게, 가족장, 종교, 회사·단체로 나눠 모았어요. 꽃안부 무료 모바일 부고장에서 그대로 고를 수 있어요.",
@@ -519,16 +557,24 @@ export function wordsHtml(pg) {
   const og = pic && sale(pic.hero[0]) ? BASE + sale(pic.hero[0]).photos[0] : undefined;
   const ribbon = pic && pic.rib ? `<h2>리본은 이렇게 달려요</h2>${ribbonSvg(...pic.rib)}` : "";
   const picks = pic && pic.picks ? `<h2>${esc(pic.pickH)}</h2>${cards(pic.picks)}` : "";
-  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}</style>` + (pic ? "\n" + SENT_JS : ""), og) + `
+  const compact = pg.slug === "condolence-message";
+  const compactStyle = `
+.wreath-link{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--accent);text-decoration:none}
+.wreath-link:hover,.wreath-link:focus-visible{border-color:var(--accent)}
+.wreath-link img{object-fit:contain;flex:none}.wreath-link span{flex:1}.wreath-link small{display:block;color:var(--soft);font-size:14px;word-break:keep-all}`;
+  const orderLink = compact
+    ? `<a class="wreath-link" href="${esc(ctaHref)}">${og ? `<img src="${esc(sale(pic.hero[0]).photos[0])}" width="60" height="60" alt="" onerror="this.hidden=true">` : ""}<span><b>${esc(ctaLabel)}</b><small>${from ? won(from[0]) + "부터 · " : ""}빈소로 배송</small></span><b aria-hidden="true">›</b></a>`
+    : `<a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>`;
+  return head(pg.title, pg.desc, url, ld(page) + "\n" + ld(crumb) + `\n<style>${WORDS_CSS}${compact ? compactStyle : ""}</style>` + (pic && !compact ? "\n" + SENT_JS : ""), og) + `
 <body><div class="w">
 ${topBar}
 <h1>${esc(pg.h1)}</h1>
 <p class="lead">${esc(pg.lead)}</p>
-${pic ? heroPhoto(...pic.hero) : ""}
+${compact ? orderLink : pic ? heroPhoto(...pic.hero) : ""}
 ${sections.map(([g, list]) => `<h2>${esc(g)}</h2><div class="grp">${list.map((t) => `<div class="ph"><span>${esc(t)}</span><button type="button" data-copy="${esc(t)}">복사</button></div>`).join("")}</div>`).join("\n")}
 ${ribbon}
 ${picks}
-<a class="go" href="${esc(ctaHref)}">${esc(ctaLabel)}${from ? ` · ${won(from[0])}부터` : ""}</a>
+${compact ? "" : orderLink}
 <h2>${esc(pg.group)}에 쓰는 다른 글귀</h2>
 <div class="jump" style="margin-top:10px">${others}</div>
 ${footHtml(`<a href="/words/">글귀 모음 전체</a> · <a href="/msg">이름 넣어 문자 만들기</a> · <a href="/ribbon/">리본 문구</a>`)}
@@ -590,7 +636,7 @@ const SITUATIONS = [
 ];
 // 누가 보내는지에 따라 달라지는 것(11/27 형구: 거래처·가족·친구 모임). 상품보다 리본·카드·계산서가 달라진다.
 const SENDERS = [
-  "회사·거래처 이름으로: 리본에 회사 이름과 직함·이름을 적어요(예: 주식회사 ○○ 대표이사 ○○○, ○○주식회사 임직원 일동, ○○팀 일동). 법인 계산서를 발행하고, 자주 보내면 후불·월 정산 거래처로 등록할 수 있어요. 기업 주문 안내: " + BASE + "/corp.html",
+  "회사·거래처 이름으로: 리본에 회사 이름과 직함·이름을 적어요(예: 주식회사 ○○ 대표이사 ○○○, ○○주식회사 임직원 일동, ○○팀 일동). 법인 계산서를 발행하고, 자주 보내면 후불·월 정산 거래처로 등록할 수 있어요. 기업 주문 안내: " + BASE + "/business",
   "친구·동기·모임이 돈을 모아서: 한 사람이 대표로 주문하고, 리본 보내는 분 칸에 모임 이름을 적어요(예: ○○고등학교 ○회 동창 일동).",
   "가족·친척: 리본이나 카드에 관계를 적으면 받는 쪽이 알아보기 쉬워요(예: 사위 ○○○, 손주 일동).",
   "연인·배우자: 꽃다발과 카드 문구가 좋아요. 받는 분 이름과 연락처만 있으면 회사로도 보낼 수 있어요.",
@@ -636,6 +682,7 @@ ${SITUATION_TXT}
 ## 페이지
 - [꽃안부 소개](${BASE}/about): 상호, 대표, 주소, 전화, 주문이 진행되는 순서
 - [전체 상품 가격](${BASE}/prices): ${onSale.length}가지 상품의 이름, 가격, 주문 링크
+- [기업 경조사 화환](${BASE}/business): 부고 링크, 도착 사진, 계산서와 월 정산
 - [자주 묻는 것](${BASE}/faq): 마감, 배송비, 빈소 호실, 리본, 계산서, 환불
 - [기념일·디데이 계산기](${BASE}/dday): 100일·1주년·결혼기념일 n주년(은혼식·금혼식)·음력 생일을 양력으로, 그날 알림 받기
 - [부고 문자·조의 문자·축하 문구 만들기](${BASE}/msg): 빈칸만 채우면 부고 알림, 조문 못 갈 때 위로 문자, 개업·승진·결혼·칠순 축하 문구와 리본 문구
@@ -679,7 +726,7 @@ ${Object.keys(fee).sort((a, b) => a - b).map((amt) => `- ${won(+amt)}: ${fee[amt
 }
 
 export function buildAi() {
-  const out = { "prices.html": pricesHtml(), "faq.html": faqHtml(), "about.html": aboutHtml(), "llms.txt": llmsTxt(), "llms-full.txt": llmsFullTxt(),
+  const out = { "prices.html": pricesHtml(), "faq.html": faqHtml(), "business.html": businessHtml(), "about.html": aboutHtml(), "llms.txt": llmsTxt(), "llms-full.txt": llmsFullTxt(),
     "ribbon/index.html": ribbonIndexHtml() };
   for (const pg of RIBBON_PAGES) out[`ribbon/${pg.slug}.html`] = ribbonHtml(pg);
   out["words/index.html"] = wordsIndexHtml();

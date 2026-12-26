@@ -274,6 +274,10 @@
       "destination": "/words/:name.html"
     },
     {
+      "source": "/business",
+      "destination": "/business.html"
+    },
+    {
       "source": "/faq",
       "destination": "/faq.html"
     },

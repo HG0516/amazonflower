@@ -31,6 +31,16 @@ function load(search = "", store = {}, referrer = "") {
 
 const O = "https://floweranbu.co.kr";
 
+test("홈 안 이동은 AI 출처를 덮지 않고 새 외부 캠페인은 갱신한다", () => {
+  const { store } = load("?utm_source=chatgpt.com");
+  const saved = store.af_utm;
+  assert.ok(saved);
+  load("?utm_source=home", store, O);
+  assert.equal(store.af_utm, saved);
+  load("?utm_source=partner", store);
+  assert.equal(JSON.parse(store.af_utm).s, "partner");
+});
+
 test("Vercel 스크립트를 한 번 붙이고 beforeSend 를 건다", () => {
   const { appended, window } = load();
   assert.equal(appended.length, 1);

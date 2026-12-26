@@ -1,3 +1,4 @@
+import { labelOrders } from "../lib/order-membership.mjs";
 // api/admin.js — 관리자 통합 API
 // (Vercel Hobby 서버리스 함수 12개 제한 대응: product-edit + admin-orders 를 한 함수로 통합)
 //
@@ -92,7 +93,7 @@ const MAX_PHOTOS = 8;
 const MAX_B64 = 4_000_000;
 const MAX_BYTES = 3 * 1024 * 1024;
 const ORDER_COLS = [
-  "order_id","created_at","status","product_label","product_code","category","order_type",
+  "order_id","user_id","created_at","status","product_label","product_code","category","order_type",
   "amount","paid_amount","discount_points","payment_method",
   "recipient_name","recipient_phone",
   "venue","address","road_address","detail_address","building_name","room_info","zip_code",
@@ -946,6 +947,8 @@ export default async function handler(req, res) {
     if (!r.ok) r = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=${ORDER_COLS.split(",").filter((c) => c !== "receipt_url").join(",")}&order=created_at.desc&limit=${limit}`, { headers: sb });
     if (!r.ok) { console.error("orders list fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "주문을 불러오지 못했습니다." }); }
     const orders = await r.json().catch(() => []);
+    if (auth.role === "owner" && Array.isArray(orders)) await labelOrders(orders, { supabaseUrl: SUPABASE_URL, headers: sb });
+    if (Array.isArray(orders)) for (const order of orders) delete order.user_id;
     return res.status(200).json({ ok: true, orders: Array.isArray(orders) ? orders : [] });
   }
 

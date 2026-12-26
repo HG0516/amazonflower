@@ -392,7 +392,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_진초록자미오쿨카스_01.jpeg",
@@ -441,7 +441,7 @@ window.GALLERY = {
       "nm": "파키라",
       "sub": "관엽",
       "color": "초록",
-      "pc": null
+      "pc": "PL-040"
     },
     {
       "f": "/photos/모음/plant/관엽_초록벤자민_03.jpeg",
@@ -469,7 +469,7 @@ window.GALLERY = {
       "nm": "파치라",
       "sub": "관엽",
       "color": "초록",
-      "pc": null
+      "pc": "PL-040"
     },
     {
       "f": "/photos/모음/plant/관엽_진초록아레카야자.jpeg",
@@ -490,7 +490,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_초록아레카야자.jpeg",
@@ -553,14 +553,14 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록노랑",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_초록드라세나_03.jpeg",
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록, 연두",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_노랑크로톤.jpeg",
@@ -595,7 +595,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록, 노랑줄무늬",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_초록뱅갈고무나무_01.jpeg",
@@ -644,7 +644,7 @@ window.GALLERY = {
       "nm": "파키라",
       "sub": "관엽",
       "color": "초록",
-      "pc": null
+      "pc": "PL-040"
     },
     {
       "f": "/photos/모음/plant/관엽_버건디고무나무_02.jpeg",
@@ -658,7 +658,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_레드크로톤.jpeg",
@@ -707,7 +707,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "진녹색",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_컬러크로톤.jpeg",
@@ -728,7 +728,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_진초록스트렐리치아.jpeg",
@@ -749,7 +749,7 @@ window.GALLERY = {
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록, 연두",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_진녹색자미오쿨카스_03.jpeg",
@@ -777,21 +777,21 @@ window.GALLERY = {
       "nm": "파키라",
       "sub": "관엽",
       "color": "초록",
-      "pc": null
+      "pc": "PL-040"
     },
     {
       "f": "/photos/모음/plant/관엽_스파티필럼.jpeg",
       "nm": "스파티필럼",
       "sub": "관엽",
       "color": "초록흰색",
-      "pc": "PL-021"
+      "pc": "PL-050"
     },
     {
       "f": "/photos/모음/plant/관엽_초록행운목_02.jpeg",
       "nm": "드라세나",
       "sub": "관엽",
       "color": "초록",
-      "pc": "PL-012"
+      "pc": null
     },
     {
       "f": "/photos/모음/plant/관엽_진초록자미오쿨카스_03.jpeg",
@@ -812,7 +812,7 @@ window.GALLERY = {
       "nm": "몬스테라",
       "sub": "관엽",
       "color": "초록",
-      "pc": null
+      "pc": "PL-015"
     },
     {
       "f": "/photos/모음/plant/관엽_진녹색ZZ플랜트.jpeg",

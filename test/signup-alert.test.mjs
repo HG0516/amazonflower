@@ -28,12 +28,12 @@ test("처음 돌 때는 기준만 잡고 보내지 않는다", async () => {
   assert.equal(f.log.saved[0].last, "2026-12-03T03:00:00.000Z");
 });
 
-test("지난번 뒤 가입만, 가입 방법·시각·전체 수로 소리 없이 한 통. 이름·이메일은 없다", async () => {
+test("지난번 뒤 가입만, 가입 방법·시각·전체 수로 알림을 켜고 한 통. 이름·이메일은 없다", async () => {
   const f = fake({ state: { last: "2026-12-03T02:30:00Z" }, users: [u("2026-12-03T02:00:00Z", "kakao"), u("2026-12-03T02:40:00Z", "kakao"), u("2026-12-03T02:50:00Z", "", { user_metadata: { provider: "naver" } })] });
   const r = await runSignupAlert({ supabaseUrl: SU, serviceKey: "k", env, fetchImpl: f.fetchImpl, now: NOW });
   assert.equal(r.count, 2);
   assert.equal(f.log.tg.length, 1);
-  assert.equal(f.log.tg[0].disable_notification, true);
+  assert.equal(f.log.tg[0].disable_notification, false);
   const t = f.log.tg[0].text;
   assert.match(t, /🙋 새 회원 · 카카오 가입 · 12\/03 11:40 · 전체 3명/);
   assert.match(t, /🙋 새 회원 · 네이버 가입 · 12\/03 11:50 · 전체 3명/);
@@ -54,4 +54,30 @@ test("새 가입이 없으면 보내지 않고, 못 보냈으면 기준을 안 �
 test("한꺼번에 여섯 명 넘으면 한 줄로 줄인다", () => {
   const many = Array.from({ length: 6 }, (_, i) => u(`2026-12-03T02:4${i}:00Z`, "kakao"));
   assert.equal(signupText(many, 40), "🙋 새 회원 6명 · 전체 40명");
+});
+
+test("점검 상태 조회 오류와 깨진 회원 응답은 기준을 옮기지 않는다", async () => {
+  for (const state of [new Response("", {status:503}), Response.json({}), Response.json({last:"2026-12-03T02:30:00Z"})]) {
+    const writes = [];
+    const fetchImpl = async (url, init) => {
+      if (init.method === "POST") writes.push(url);
+      return url.endsWith("signup-alert.json") ? state : Response.json({});
+    };
+    const out = await runSignupAlert({supabaseUrl: SU, serviceKey:"k", env, fetchImpl, now:NOW});
+    assert.equal(out.ok, false);
+    assert.equal(writes.length, 0);
+  }
+});
+
+test("천 명을 넘어도 다음 페이지의 새 회원을 한 번만 알린다", async () => {
+  const f = fake({state:{last:"2026-12-03T02:30:00Z"}});
+  const older = Array.from({length:1000}, (_,i)=>u("2026-12-01T00:00:00Z","email",{id:String(i)}));
+  const fetchImpl = async (url, init) => {
+    if (url.includes("users?page=1")) return Response.json({users:older});
+    if (url.includes("users?page=2")) return Response.json({users:[older[999],u("2026-12-03T02:55:00Z","google",{id:"new"})]});
+    return f.fetchImpl(url,init);
+  };
+  const out = await runSignupAlert({supabaseUrl:SU, serviceKey:"k", env, fetchImpl, now:NOW});
+  assert.equal(out.count,1);
+  assert.match(f.log.tg[0].text,/구글 가입.*전체 1001명/);
 });
