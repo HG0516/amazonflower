@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
-<title>주문 관리 — 꽃안부 관리자</title>
+<title>주문 관리 · 꽃안부 관리자</title>
 <link rel="stylesheet" href="/tokens.css" />
 <style>
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -21,7 +21,7 @@
   .sumcard{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;font-family:inherit;color:var(--ink);cursor:pointer;}
   .sumcard.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
   .qhit{margin-top:12px;font-size:13.5px;font-weight:700;color:var(--ink-soft);}
-  .sumcard .s2{font-size:10.5px;color:var(--ink-faint);margin-top:1px;word-break:keep-all;}
+  .sumcard .s2{font-size:11px;color:var(--ink-faint);margin-top:1px;word-break:keep-all;}
   .sumcard .n{font-size:20px;font-weight:800;font-family:var(--font-display,inherit);}
   .sumcard .l{font-size:12.5px;font-weight:700;color:var(--ink);margin-top:2px;}
   .sumcard.urgent .n{color:#c0503f;}
@@ -84,7 +84,7 @@
 
   <div class="summary" id="summary" style="display:none;"></div>
   <div class="bar" id="bar" style="display:none;"></div>
-  <div id="list"></div>
+  <div id="list" data-panel="orders"></div>
   <a class="navlink" href="/admin-products.html">← 상품 관리</a>
   <a class="navlink" data-owner-only href="/admin-setup.html" style="float:right;">⚙️ 설정 점검</a>
 </div>
@@ -344,6 +344,7 @@ function render(){
       </div>
       <div class="o-prod">${esc(o.product_label||o.product_code||"주문")} · <span class="o-amt">${won(o.amount)}</span></div>
       <div class="o-rows">
+        ${o.membership?`<div><span class="lbl">구분</span>${esc(o.membership.text)}</div>`:''}
         ${dt?`<div><span class="lbl">행사</span><b>${esc(dt)}</b></div>`:''}
         ${addr?`<div><span class="lbl">배송지</span>${esc(addr)}</div>`:''}
         ${phone?`<div><span class="lbl">받는분</span><a href="tel:${esc(phone)}">${esc(phone)}</a></div>`:''}
@@ -365,7 +366,7 @@ function render(){
         ${hwBtn(o,_i)}
         <button class="${st==='ordered'?'on':''}" onclick="setStatus('${oid}','ordered')">만드는 중</button>
         <button class="${st==='delivered'?'on':''}" onclick="setStatus('${oid}','delivered')">배송완료</button>
-        <a class="photo" href="/admin-order.html?order=${encodeURIComponent(o.order_id||"")}">📷 직접 올리기</a>
+        <a class="photo" href="/admin-order.html?order=${encodeURIComponent(o.order_id||"")}">사진 등록</a>
         <button onclick="copyLink('${oid}',this)">🔗 기사 링크</button>
         ${afAdmin.role==="owner"&&!isBankOrder(o)&&!isVaOrder(o)?`<button style="color:#9a3b2e;border-color:#e5c4bf;" onclick="cancelOrder('${oid}',this)">💸 결제취소</button>`:''}
         ${/^https:\/\//.test(o.receipt_url||"")?`<a class="photo" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">🧾 카드 영수증</a>`:''}
@@ -456,13 +457,25 @@ function statsHtml(){
   const delivered=os.filter(o=>o.status==="delivered").length;
   const now=nowMs(); const d7=os.filter(o=>o.created_at && (now-new Date(o.created_at).getTime())<7*86400000).length;
   const ch={}; for(const o of os){ const k=o.utm_source||o.referral_source||"직접/기타"; ch[k]=(ch[k]||0)+1; }
+  const membership={}, methods={};
+  for(const o of os){
+    if (!o.membership) continue;
+    const {kind, provider}=o.membership;
+    membership[kind]=(membership[kind]||0)+1;
+    if(kind==="회원"){
+      const method=provider||"확인 불가";
+      methods[method]=(methods[method]||0)+1;
+    }
+  }
   const cat={}; for(const o of os){ const k=o.category||o.order_type||"기타"; cat[k]=(cat[k]||0)+1; }
   const top=(obj)=>Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const bars=(arr)=>{ const max=Math.max(1,...arr.map(x=>x[1])); return arr.map(([k,v])=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;"><div style="width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft);">${esc(k)}</div><div style="flex:1;background:#f0ece3;border-radius:4px;height:15px;"><div style="width:${Math.round(v/max*100)}%;background:var(--accent);height:15px;border-radius:4px;"></div></div><div style="width:26px;text-align:right;font-weight:700;">${v}</div></div>`).join(""); };
-  const cell=(n,l)=>`<div style="flex:1;"><div style="font-size:19px;font-weight:800;font-family:var(--font-display,inherit);">${n}</div><div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">${l}</div></div>`;
+  const cell=(n,l)=>`<div style="flex:1 0 auto;"><div style="font-size:clamp(15px,4.2vw,19px);white-space:nowrap;font-weight:800;font-family:var(--font-display,inherit);">${n}</div><div style="font-size:11px;color:var(--ink-soft);margin-top:2px;">${l}</div></div>`;
   return `<div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;">
-    <div style="display:flex;gap:8px;text-align:center;">${cell(won(paid),"총 매출(결제액)")}${cell(cnt,"주문 수")}${cell(won(avg),"평균 객단가")}</div>
-    <div style="display:flex;gap:8px;text-align:center;margin-top:14px;">${cell(d7,"최근 7일 주문")}${cell(delivered,"배송완료")}${cell(canceledCnt,"취소·환불")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;text-align:center;">${cell(won(paid),"총 매출(결제액)")}${cell(cnt,"주문 수")}${cell(won(avg),"평균 객단가")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;text-align:center;margin-top:14px;">${cell(d7,"최근 7일 주문")}${cell(delivered,"배송완료")}${cell(canceledCnt,"취소·환불")}</div>
+    ${Object.keys(membership).length?`<div style="margin-top:16px;font-size:13px;font-weight:800;">주문 구분 · 현재 목록 기준</div>${bars(top(membership))}`:""}
+    ${Object.keys(methods).length?`<div style="margin-top:16px;font-size:13px;font-weight:800;">회원 가입 방법별 주문 수</div>${bars(top(methods))}`:""}
     ${cnt?`<div style="font-size:13px;font-weight:800;margin-top:18px;">유입 채널</div>${bars(top(ch))}<div style="font-size:13px;font-weight:800;margin-top:16px;">상품 종류</div>${bars(top(cat))}`:'<div style="text-align:center;color:var(--ink-faint);padding:20px 0;font-size:13px;">주문이 쌓이면 매출·유입채널·인기상품 통계가 여기 나와요.</div>'}
   </div>`;
 }

@@ -1,3 +1,4 @@
+import { orderMemberLine } from "../lib/order-membership.mjs";
 // api/confirm-payment.js
 // 토스페이먼츠 결제 승인 + 금액 위변조 검증 + 사장님(어머니) 두 분께 문자 알림.
 // 보안: TOSS_SECRET_KEY, SOLAPI 키는 이 서버 함수 안에서만 사용된다. 프론트에 절대 노출 금지.
@@ -532,6 +533,7 @@ export async function notifyTelegram(order, payment) {
   const PASTE_NEXT = "\n\n👇 다음 글은 플라워스토리 발주용이에요. 길게 눌러 복사해서 붙여 주세요.";
   const text = tag + (giftWaiting ? giftOwnerWaitingText(order, payment)
     : waitingVa ? ownerWaitingText(vaWaitingFacts(order, payment)) : buildOwnerMessage(order, payment))
+    + "\n" + await orderMemberLine(order)
     + (pasteGoes ? (toStaff ? "\n\n📋 플라워스토리 발주 글은 발주 방으로 보냈어요." : PASTE_NEXT) : "");
   // 발주 누락방지: '발주 완료 처리' 버튼. 누르면 status=ordered 가 되어 마감 경고 대상에서 빠진다.
   // 입금 전 가상계좌는 버튼을 달지 않는다 — 입금 확인 알림(lib/deposit-orders)에 따로 붙는다.
@@ -1418,7 +1420,7 @@ export default async function handler(req, res) {
         sameDay: String(info.date || "").slice(0, 10) === kstToday,
       };
       const [telegram, sms] = await Promise.all([
-        sendOwnerTelegram(ownerWaitingText(facts)),
+        orderMemberLine(info).then(line => sendOwnerTelegram(ownerWaitingText(facts) + "\n" + line)),
         info.senderPhone ? sendCustomerText(info.senderPhone, customerWaitingText(facts), "꽃안부 입금 안내") : Promise.resolve({ sent: false }),
       ]);
       return res.status(200).json({
