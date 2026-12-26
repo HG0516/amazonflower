@@ -12,14 +12,14 @@ const GALLERY = JSON.parse(jsonText);
 
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 // 갤러리 표기 ↔ 상품명 표기가 다른 알려진 동의어(확실한 것만)
-const ALIAS = { "파치라": "파키라", "벤자민": "벤자민고무나무", "zz플랜트": "금전수", "zz식물": "금전수", "자미오쿨카스": "금전수" };
+const ALIAS = { "스파티필럼":"스파티필룸", "파치라": "파키라", "벤자민": "벤자민고무나무", "zz플랜트": "금전수", "zz식물": "금전수", "자미오쿨카스": "금전수" };
 const gname = (nm) => { const n = norm(nm); return ALIAS[n] || n; };
 
 const rows = [];
 for (const [cat, items] of Object.entries(GALLERY)) {
   for (const it of items) {
     const g = gname(it.nm);
-    const hits = PRODUCTS.filter((p) => p.cat === cat && (norm(p.name) === g || g.includes(norm(p.name)) || norm(p.name).includes(g)));
+    const hits = PRODUCTS.filter((p) => p.cat === cat && norm(p.name) === g);
     const uniqNames = [...new Set(hits.map((h) => h.name))];
     let pc = null, why;
     if (hits.length === 1) { pc = hits[0].pc; why = "단일 일치"; }
