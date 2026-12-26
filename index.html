@@ -508,8 +508,8 @@
   .tier-dots { font-size: var(--fs-label); color: var(--ink-faint); letter-spacing: 2px; margin-bottom: 6px; line-height: 1; }
   .price-tab.on .tier-dots { color: var(--paper); opacity: 0.7; }
   .design-detail { display: flex; gap: 16px; align-items: stretch; margin-top: 6px; }
-  .design-photo { flex: 0 0 130px; aspect-ratio: 3/4; background: var(--line-soft); border-radius: var(--radius-sm); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink-faint); font-size: var(--fs-caption); text-align: center; overflow: hidden; }
-  .design-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .design-photo { align-self:flex-start; flex: 0 0 130px; aspect-ratio: 3/4; background: var(--line-soft); border-radius: var(--radius-sm); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink-faint); font-size: var(--fs-caption); text-align: center; overflow: hidden; }
+  .design-photo img { width: 100%; height: 100%; object-fit: contain; }
   .design-info { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
   .design-name { font-family: var(--font-display); font-size: 21px; font-weight: 700; color: var(--ink); }
   .design-desc { font-size: var(--fs-caption); color: var(--ink-soft); line-height: 1.7; margin-top: 4px; }
@@ -657,7 +657,8 @@
      불리하고(NN/g), 50대 관찰에서도 스와이프 표시를 못 알아본다. */
   .reviews-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 4px 8px; }
   .review-card { text-align: left; }
-  .review-card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; object-position: center 42%; display: block; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+  #reviewZoom::backdrop { background:rgba(31,29,24,.9); }
+  .review-card img { cursor:zoom-in; width: 100%; aspect-ratio: 3/4; object-fit: cover; object-position: center 42%; display: block; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
   .review-cap { font-size: var(--fs-caption); color: var(--ink-soft); line-height: 1.5; margin-top: 8px; }
 
   /* ── 푸터 ── */
@@ -705,7 +706,7 @@
   .hg-rowh:first-child { margin-top: 0; }
   .hg-rowh small { font-size: var(--fs-caption); font-weight: 400; color: var(--ink-soft); }
   .hg-card { display: block; min-width: 0; color: inherit; text-decoration: none; }
-  .hg-ph { aspect-ratio: 1 / 1; border-radius: var(--radius-lg); overflow: hidden; background: var(--photo-bg); border: 1px solid var(--line-soft); }
+  .hg-ph { aspect-ratio: 3 / 4; border-radius: var(--radius-lg); overflow: hidden; background: var(--photo-bg); border: 1px solid var(--line-soft); }
   .hg-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hg-ph img.tall { object-position: 50% 28%; }
   .hg-nm { margin-top: 7px; font-size: var(--fs-sub); font-weight: 600; line-height: 1.35; color: var(--ink); word-break: keep-all; }
@@ -2693,7 +2694,7 @@ function afRenderHomeGrid(){
   const n=AF_PC_MQ && AF_PC_MQ.matches ? 9 : 6;
   const card=(p,i)=>{
     const nm=escapeHtml(afHomeName(p)), tall=(p.cat==="condolence"||p.cat==="congrats")?' class="tall"':'';
-    return `<a class="hg-card" href="/?pc=${encodeURIComponent(p.pc)}"><div class="hg-ph"><img${tall} src="${escapeHtml(p.photos[0])}" alt="${nm}" loading="${i<n-3?"eager":"lazy"}" onerror="this.style.display='none'"></div><div class="hg-nm">${nm}</div><div class="hg-pr">${p.price.toLocaleString()}원</div>${afFeeNote(p)?'<div class="hg-fee">추가지역 배송비 별도</div>':""}</a>`;
+    return `<a class="hg-card" href="/catalog.html?item=${encodeURIComponent(p.pc)}"><div class="hg-ph"><img${tall} src="${escapeHtml(p.photos[0])}" alt="${nm}" loading="${i<n-3?"eager":"lazy"}" onerror="this.style.display='none'"></div><div class="hg-nm">${nm}</div><div class="hg-pr">${p.price.toLocaleString()}원</div>${afFeeNote(p)?'<div class="hg-fee">추가지역 배송비 별도</div>':""}</a>`;
   };
   if(afHomeSel) el.innerHTML=cheapest(all.filter(p=>p.cat===afHomeSel)).slice(0,n).map(card).join("");
   else {
@@ -2805,6 +2806,7 @@ async function afPasteAndGo(){
 // 시작 칸 결과 상자(10/20 형구). 치는 동안 링크·꽃·가격·상황 말에 맞춰 칸 바로 아래를 채운다.
 // 가격대 버튼(전체상품의 5만대·7만대…)을 누르면 친 가격 대신 그 칸으로 거른다. '전체'는 친 가격도 풀고 다 보인다("all"). 글을 고치면 버튼 선택은 풀린다.
 let afSugBand="", afSugLast="";
+const AF_BAND_LABEL={"5만대":"7만원 미만","7만대":"7만~9만원 미만","9만대":"9만원대","10만↑":"10만원 이상"};
 const AF_SUG_BANDS=["5만대","7만대","9만대","10만↑"];
 function afSugBandPick(b){ afSugBand=afSugBand===b?"":b; afSugDraw(true); }
 function afSugDraw(keepBand){
@@ -2829,7 +2831,7 @@ function afSugDraw(keepBand){
     const all=afSugBand==="all", band=all?"":afSugBand, aa=all?Object.assign({},a,{min:0,max:0}):a;
     const m=AF_SEARCH.match(aa, window.PRODUCTS||[], band), lb=AF_SEARCH.label(aa, band);
     const on=b=> b ? afSugBand===b : (all || (!afSugBand && !a.min && !a.max));
-    const bands=`<div class="sg-bands">${["",...AF_SUG_BANDS].map(b=>`<button type="button" class="${on(b)?"on":""}" onclick="afSugBandPick('${b||"all"}')">${b||"전체"}</button>`).join("")}</div>`;
+    const bands=`<div class="sg-bands">${["",...AF_SUG_BANDS].map(b=>`<button type="button" class="${on(b)?"on":""}" onclick="afSugBandPick('${b||"all"}')">${AF_BAND_LABEL[b]||"전체"}</button>`).join("")}</div>`;
     const head=m.near ? `${escapeHtml(lb)} 상품이 없어요. 가까운 가격이에요` : m.items.length ? `${escapeHtml(lb)} · ${m.items.length}개 · 싼 순서` : `${escapeHtml(lb)} 상품이 없어요`;
     const more=AF_SEARCH.catalogUrl(aa, band);
     html=`<div class="sg-h">${head}</div>${bands}${list(m.items, more)}${pc?`<a class="sg-go" href="${more}">전부 보기 →</a>`:""}`;
@@ -5009,7 +5011,7 @@ function selProduct(p){
   order.productLabel=p.name+(p.subtitle?" · "+p.subtitle:"")+((p.grade && !String(p.name).includes(p.grade))?" "+p.grade:"");
   order.category=productOrderCat(p);
   const photo=(p.photos&&p.photos[0])||"";
-  const sizeLine = (p.cat==="plant"&&p.size) ? ("크기 H"+p.size.h+" × W"+p.size.w+"mm 내외 · 살아있는 식물이라 개체마다 수형·크기가 조금씩 다릅니다") : "사장님이 직접 만든 실물 상품입니다.";
+  const sizeLine = (p.cat==="plant"&&p.size) ? ("높이 "+p.size.h/10+" × 폭 "+p.size.w/10+"cm 내외 · 살아있는 식물이라 개체마다 수형·크기가 조금씩 다릅니다") : "계절과 수급에 따라 꽃의 색과 구성이 조금씩 달라질 수 있어요.";
   const gradeTxt = (p.grade && !String(p.name).includes(p.grade)) ? " "+escapeHtml(p.grade) : "";
   const area=document.getElementById("designArea");
   area.innerHTML=`<div class="design-detail">
@@ -5434,6 +5436,21 @@ document.addEventListener("DOMContentLoaded", function(){
   document.addEventListener("DOMContentLoaded", measure);
   try{ new MutationObserver(measure).observe(document.body, {attributes:true, attributeFilter:["class"]}); }catch(_e){}
 })();
+</script>
+<dialog id="reviewZoom" aria-label="제작 사진 확대" style="padding:0;border:0;background:transparent" onclick="this.close()">
+  <img alt="" style="display:block;max-width:92vw;max-height:86vh">
+  <button aria-label="닫기" style="position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;background:white;border:0">✕</button>
+</dialog>
+<script>
+document.addEventListener("click", e=>{
+  const img=e.target.closest(".review-card img");
+  if(!img) return;
+  const dialog=document.getElementById("reviewZoom");
+  const enlarged=dialog.querySelector("img");
+  enlarged.src=img.src;
+  enlarged.alt=img.alt;
+  dialog.showModal();
+});
 </script>
 </body>
 </html>
