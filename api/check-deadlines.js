@@ -849,11 +849,12 @@ export default async function handler(req, res) {
     deposits = { error: "deposit_reconcile_failed" };
   }
 
-  // 새 회원 알림(12/3): 지난번 점검 뒤 가입한 사람을 소리 없이 한 통. 실패해도 마감 경고는 계속.
+  // 새 회원 알림(12/3): 지난번 점검 뒤 가입한 사람을 한 통. 실패해도 마감 경고는 계속.
   let signups = null;
   try { signups = await runSignupAlert({ supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY }); }
   catch (e) { console.error("signup alert:", e && e.message); signups = { error: "signup_alert_failed" }; }
 
+  if (signups?.ok === false || signups?.saved === false) console.warn("signup alert failed", signups.reason || "save");
   // 무료 부고장·청첩장: 기간 지난 카드의 내용·조문 글 지우기(개인정보). 실패해도 마감 경고는 계속.
   let cards = null;
   try { cards = await cleanupExpiredCards(); }
@@ -980,5 +981,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ ok: true, checked: rows.length, alerted, deposits, cards });
+  return res.status(200).json({ ok: true, checked: rows.length, alerted, deposits, cards, signups });
 }
