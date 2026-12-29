@@ -848,6 +848,7 @@
        주문 중(body.ordering)과 관리자가 '붙여넣기'를 숨긴 때(af-start-on 없음)는 예전 680px 한 칸 그대로. */
     body.af-start-on:not(.ordering) .wrap { max-width: 1216px; position: relative; padding-right: 408px; }
     body.af-start-on:not(.ordering) header { margin-right: -408px; }
+    body.af-start-on:not(.ordering) #af-season { margin-right: -380px !important; }   /* 시즌 띠(season.js)도 머리처럼 오른쪽 칸 끝까지. 408 - 옆 여백 28 */
     body.af-start-on:not(.ordering) .hdr-menu { display: flex; flex: 1; min-width: 0; gap: 22px; margin-left: 36px; }
     .hdr-menu a { padding: 10px 0; font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; }
     .hdr-menu a:hover { color: var(--accent); }
