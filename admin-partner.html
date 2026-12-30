@@ -254,7 +254,7 @@ function sheet(p){
         <p>찍으면 ${place||"장례식장"} 주소와 오시는 길이 미리 들어간 부고장이 열려요. 고인 성함과 빈소, 발인만 적으면 카톡으로 보낼 링크가 나와요.</p>
         <p>무료이고 가입하지 않아도 돼요.</p><div class="qrb" id="qS"></div><div class="ft">발인 7일 뒤 저절로 지워져요 · 꽃안부 1577-2286</div></div>`
     : `<div class="stand w"><div class="hall">${place?place+" 안내":"꽃안부"}</div><h2>모바일 청첩장,<br>무료로 만드세요</h2>
-        <p>${place?"찍으면 "+place+" 이름과 주소가 미리 들어간 청첩장이 열려요. ":""}사진 여러 장, 디자인 6가지, 참석 여부까지 받을 수 있어요.</p>
+        <p>${place?"찍으면 "+place+" 이름과 주소가 미리 들어간 청첩장이 열려요. ":""}사진 여러 장, 디자인 12가지, 참석 여부까지 받을 수 있어요.</p>
         <p>무료이고 가입하지 않아도 돼요. 결혼식 뒤 감사 인사장도 이어서 만들 수 있어요.</p><div class="qrb" id="qS"></div><div class="ft">꽃안부 · 1993년부터 시흥 · 1577-2286</div></div>`;
   const biz=`<div class="biz"><div class="t"><b>${fun?"무료 모바일 부고장":"무료 모바일 청첩장"}</b><span>${fun?"찍으면 장례식장 주소와 지도가 들어간 부고장이 열려요.":"찍으면 사진과 지도가 들어간 청첩장을 바로 만들어요."} 가입 없이 무료.</span><em>꽃안부 1577-2286</em></div><div class="q"></div></div>`;
   $("pg").innerHTML=stand+`<div style="display:grid;grid-template-columns:repeat(2,90mm);gap:4mm">${biz.repeat(4)}</div>`;
