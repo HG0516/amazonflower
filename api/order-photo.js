@@ -4,6 +4,7 @@
 // - 사진은 AI 재촬영 검사를 통과한 뒤에만 주문에 연결한다.
 // - 비회원 조회 토큰 원문은 문자에만 넣고 DB에는 SHA-256 해시만 저장한다.
 
+import { sendDeliveredPush } from "../lib/customer-push.mjs";
 import crypto from "node:crypto";
 
 import { askClaude, extractJson } from "../lib/ai.mjs";
@@ -75,7 +76,7 @@ async function loadOrder(supabaseUrl, serviceKey, oid) {
   const select = [
     "order_id", "status", "canceled_at", "cancel_requested_at", "completed_photo",
     "photo_notice_status", "photo_notice_lease_until",
-    "sender_phone", "orderer_phone", "product_label",
+    "sender_phone", "orderer_phone", "product_label", "product_code", "user_id",
   ].join(",");
   try {
     const response = await fetch(
@@ -410,6 +411,8 @@ export default async function handler(req, res) {
     await sendTelegram(`⚠️ 배송사진 알림 선점 실패 — 주문 ${oid}\n${notice.error}`).catch(() => {});
     return res.status(502).json({ error: "사진은 저장했지만 고객 알림을 시작하지 못했습니다. 관리자 화면에서 다시 보내주세요." });
   }
+  // 앱 손님 폰 알림. 사진을 바꿔 올릴 때는 다시 울리지 않는다.
+  if (!originalDbPath) await sendDeliveredPush({ order, orderId: oid, path, bucket: BUCKET, supabaseUrl, headers: serviceHeaders(serviceKey) });
   if (isAdmin) {
     await writeAdminAudit({
       supabaseUrl,
