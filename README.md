@@ -18,7 +18,7 @@ amazonflower/
 │   └── confirm-payment.js    # 토스 결제 승인 + 금액검증 + 사장님 문자
 ├── manifest.json             # PWA 앱 정보 (이름·아이콘·바로가기)
 ├── service-worker.js         # PWA 캐시/오프라인 (문서 network-first, /api·외부 미개입)
-├── pwa-install.js            # '홈 화면에 추가' 설치 유도 (Android 배너 / iOS 안내)
+├── app-band.js               # 폰 맨 위 '꽃안부 앱' 띠
 ├── offline.html             # 오프라인 안내 페이지
 ├── icons/                    # 앱 아이콘 세트 (192/512/maskable/apple-touch/favicon)
 ├── vercel.json
@@ -43,7 +43,7 @@ amazonflower/
 
 - **manifest.json** — 앱 이름(꽃안부)·아이콘·테마색·바로가기(주문/둘러보기). 설치 진입은 `?utm_source=pwa` 로 추적.
 - **service-worker.js** — 오프라인 캐시. **안전 정책**: 페이지(문서)는 항상 네트워크 우선(=최신 보장), `/api/*`와 외부(토스 SDK·구글폰트·Supabase)는 **건드리지 않음**(결제·주문 영향 0). 같은 출처 정적자산(아이콘·사진)만 캐시하고, 결제 redirect URL은 캐시하지 않음.
-- **pwa-install.js** — Android/Chrome은 설치 배너, iOS/Safari는 '공유 → 홈 화면에 추가' 안내. 이미 설치됐거나 결제 중이면 숨김, 닫으면 7일간 안 보임.
+- **app-band.js** — 폰 첫 화면·목록 맨 위에 앱 띠. 아이폰 사파리는 애플 띠를 쓴다. 주문·결제 중과 앱에서 온 손님에게는 없음, 닫으면 30일 쉼.
 - **offline.html** — 연결이 끊겼을 때 전화주문 안내.
 
 ### 캐시를 갱신하려면

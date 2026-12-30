@@ -27,8 +27,19 @@
     });
   }
 </script>
-<script src="/pwa-install.js" defer></script>
-<script src="/footer.js?v=20261102a" defer></script>
+<script>
+  // 아이폰 사파리의 애플 앱 띠. 앱에서 온 손님, 결제 결과, 바로 주문 화면에는 넣지 않는다.
+  (function(){
+    var from=/[?&]utm_source=app(&|$)/.test(location.search);
+    try { if(from) sessionStorage.setItem("af_from_app","1"); else from=sessionStorage.getItem("af_from_app")==="1"; } catch(e){}
+    // 결제에서 돌아왔거나 상품을 골라 온 주소. 뒤 스크립트가 주소를 지우므로 여기서 적어 두고 app-band.js 도 이 값을 본다.
+    window.AF_NO_BAND = from || /[?&](payresult|pc)=/.test(location.search);
+    if(/iPhone|iPod/.test(navigator.userAgent) && !window.AF_NO_BAND)
+      document.write('<meta name="apple-itunes-app" content="app-id=6843596866">');
+  })();
+</script>
+<script src="/footer.js?v=20261230a" defer></script>
+<script src="/app-band.js?v=20261230a" defer></script>
 <script src="/bottom-nav.js?v=20261020d" defer></script>
 <script src="/season.js" defer></script>
 <script src="/promotions.js" defer></script>
