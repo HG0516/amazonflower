@@ -148,7 +148,18 @@
     box(w2, 1, 1, plan.skip.length + 1, 8);
     return ws;
   }
+  // 거래명세서 안내 메일. 회사 이메일이 주문마다 다르면(담당자가 여럿이거나 남이 적었을 수 있음) 받는 사람을 비우고 사람이 고른다.
+  function statementMail(corp, month) {
+    var seen = {}; corp.orders.forEach(function (o) { var e = String(o.corp_email || "").trim().toLowerCase(); if (e) seen[e] = 1; });
+    var tos = Object.keys(seen), mon = +month.slice(5) + "월";
+    return {
+      to: tos.length === 1 ? tos[0] : "", many: tos.length > 1,
+      subject: "[꽃안부] " + corp.name + " " + mon + " 거래명세서",
+      body: ["안녕하세요, 꽃안부입니다.", "", corp.name + " " + mon + " 거래명세서를 보내 드려요.", "주문 " + corp.orders.length + "건, 합계 " + corp.sum.toLocaleString("ko-KR") + "원입니다.", "",
+        "계산서 받으실 이메일이나 사업자 정보가 바뀌었으면 답장으로 알려 주세요.", "", "꽃안부 " + SUP.tel, "floweranbu.co.kr"].join("\r\n")
+    };
+  }
   function fileName(s) { return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80); }
 
-  root.AF_CORP_EXCEL = { SUP: SUP, kst: kst, payName: payName, monthOrders: monthOrders, groupCorps: groupCorps, skipReason: skipReason, itemLines: itemLines, invoicePlan: invoicePlan, addStatement: addStatement, addInvoices: addInvoices, fileName: fileName };
+  root.AF_CORP_EXCEL = { SUP: SUP, kst: kst, payName: payName, monthOrders: monthOrders, groupCorps: groupCorps, skipReason: skipReason, itemLines: itemLines, invoicePlan: invoicePlan, addStatement: addStatement, addInvoices: addInvoices, statementMail: statementMail, fileName: fileName };
 })(typeof window !== "undefined" ? window : globalThis);

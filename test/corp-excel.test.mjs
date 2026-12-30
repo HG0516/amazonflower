@@ -38,3 +38,8 @@ test("서버: 사장님만, 그 달만", () => {
   const s = read("api/admin.js").split('body.action === "month"')[1].split("계산서 발행완료 표시")[0];
   assert.match(s, /auth\.role !== "owner"/); assert.match(s, /created_at=gte\./); assert.match(s, /created_at=lt\./);
 });
+test("안내 메일: 이메일이 하나일 때만 받는 사람을 채운다", () => {
+  const mail = (...e) => X.statementMail(X.groupCorps(e.map((corp_email) => o({ corp_email })))[0], "2026-12");
+  const m = mail("A@x.kr", "a@x.kr"); assert.equal(m.to, "a@x.kr"); assert.match(m.body, /주문 2건, 합계 98,000원/); assert.match(m.subject, /12월 거래명세서/);
+  assert.deepEqual([mail("a@x.kr", "b@y.kr").to, mail("a@x.kr", "b@y.kr").many], ["", true]); assert.equal(mail("").to, "");
+});
