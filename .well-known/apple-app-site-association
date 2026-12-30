@@ -1,0 +1,7 @@
+{
+  "applinks": {
+    "details": [
+      { "appIDs": ["PNH35P5KA3.com.kkotanbu.app"], "components": [{ "/": "/s/*", "comment": "상품 페이지만 앱으로" }] }
+    ]
+  }
+}
