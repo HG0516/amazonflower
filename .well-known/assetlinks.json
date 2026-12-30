@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kkotanbu.app",
+      "sha256_cert_fingerprints": ["E1:97:E8:0D:48:4D:1D:BA:09:DB:0C:80:FC:AC:2A:77:E0:8C:7A:CD:0E:B6:ED:AC:4D:AD:AB:37:D9:50:18:38"]
+    }
+  }
+]
