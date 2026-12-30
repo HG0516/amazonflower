@@ -57,8 +57,8 @@
       /** 주문 완료 화면의 기념일 칸에 붙는 줄 */
       doneHtml: function () {
         if (from) return '';
-        if (os) return '<a class="btn-mini" style="display:flex;align-items:center;margin-top:8px;min-height:48px;box-sizing:border-box;text-decoration:none;" href="'
-          + AF_APP.url('done') + '" target="_blank" rel="noopener">꽃안부 앱</a>';
+        if (os) return '<a class="btn-mini" style="display:flex;align-items:center;gap:10px;margin-top:8px;min-height:48px;box-sizing:border-box;text-decoration:none;" href="'
+          + AF_APP.url('done') + '" target="_blank" rel="noopener"><img src="/icons/icon-192.png" alt="" width="24" height="24" style="border-radius:6px;">꽃안부 앱</a>';
         return '<div style="display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);">'
           + '<img src="/icons/app-qr.png" alt="꽃안부 앱 QR" width="92" height="92" style="flex:none;background:#fff;border:1px solid var(--line);border-radius:var(--radius);">'
           + '<div><b style="display:block;font-size:16px;color:var(--ink);">꽃안부 앱</b><span style="font-size:15px;color:var(--ink-soft);">폰으로 찍으면 열려요</span></div></div>';
@@ -67,12 +67,15 @@
   })();
   function appFooter() {
     if (AF_APP.fromApp) return '';
-    var a = function (href, label) { return '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>'; };
+    // 스토어 배지는 애플·구글이 나눠 주는 한국어 원본. 색·비율·글자를 바꾸지 않는다.
+    var a = function (href, src, w, label) {
+      return '<a href="' + href + '" target="_blank" rel="noopener"><img src="/icons/' + src + '" alt="' + label + '" width="' + w + '" height="46" loading="lazy"></a>';
+    };
     return '<div class="af-ft-app' + (AF_APP.os ? '' : ' wide') + '">'
       + (AF_APP.os ? '' : '<img src="/icons/app-qr.png" alt="꽃안부 앱 QR" width="104" height="104" loading="lazy">')
       + '<b>꽃안부 앱</b><div>'
-      + (AF_APP.os !== 'android' ? a(APP_IOS, 'App Store') : '')
-      + (AF_APP.os !== 'ios' ? a(playUrl('footer'), 'Google Play') : '')
+      + (AF_APP.os !== 'android' ? a(APP_IOS, 'badge-appstore-ko.svg', 149, 'App Store에서 다운로드하기') : '')
+      + (AF_APP.os !== 'ios' ? a(playUrl('footer'), 'badge-googleplay-ko.png', 134, 'Google Play에서 다운로드') : '')
       + '</div></div>';
   }
 
@@ -115,13 +118,13 @@
       + '.af-footer .af-ft-i{display:inline-block;margin-right:12px;}'
       + '.af-footer .af-ft-app{margin:14px 0 16px;}'
       + '.af-footer .af-ft-app b{display:block;margin-bottom:8px;font-size:15px;line-height:1.4;color:#1f1d18;}'
-      + '.af-footer .af-ft-app div{display:flex;gap:8px;}'
-      + '.af-footer .af-ft-app a{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;margin:0;box-sizing:border-box;'
-      + 'border:1px solid #dcd9cf;border-radius:6px;background:#fff;color:#1f1d18;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;}'
-      + '.af-footer .af-ft-app a:hover{border-color:#1f4733;}'
+      + '.af-footer .af-ft-app div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}'
+      + '.af-footer .af-ft-app a{display:block;margin:0;line-height:0;}'
+      + '.af-footer .af-ft-app a img{display:block;height:46px;width:auto;}'
       + '.af-footer .af-ft-app.wide{display:grid;grid-template-columns:104px auto;column-gap:18px;justify-content:center;text-align:left;}'
-      + '.af-footer .af-ft-app.wide img{grid-row:1/3;background:#fff;border:1px solid #dcd9cf;border-radius:6px;box-sizing:border-box;}'
+      + '.af-footer .af-ft-app.wide>img{grid-row:1/3;background:#fff;border:1px solid #dcd9cf;border-radius:6px;box-sizing:border-box;}'
       + '.af-footer .af-ft-app.wide b{align-self:end;}'
+      + '.af-footer .af-ft-app.wide div{justify-content:flex-start;}'
       + '.af-footer .af-ft-links{margin-top:10px;}'
       + '.af-footer .af-ft-links a{color:#1f4733;font-weight:700;text-decoration:none;margin-right:14px;}'
       + '.af-footer .af-ft-insta{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:7px 12px;'
