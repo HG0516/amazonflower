@@ -26,9 +26,11 @@
   .kv { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; font-size: 15px; line-height: 1.6; margin: 0; }
   .kv dt { opacity: .65; } .kv dd { margin: 0; }
   .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; font-family: "Noto Sans KR", sans-serif; }
-  .maps a { display: flex; align-items: center; justify-content: center; padding: 12px 8px; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; }
-  .maps .km { background: #fee500; color: #191919; } .maps .nm { background: #03c75a; color: #fff; }
-  .addr { grid-column: 1 / -1; font-size: 13px; opacity: .75; text-align: center; }
+  .maps a { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 6px; border-radius: 10px; font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
+  .maps .km, .maps .nm { border: 1px solid rgba(0,0,0,.15); background: rgba(255,255,255,.6); color: inherit; }
+  .addr { grid-column: 1 / -1; font-size: 13px; text-align: center; word-break: keep-all; } .addr span { opacity: .8; }
+  .addr button { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 8px 6px; cursor: pointer; white-space: nowrap; }
+  .maps a img { width: 24px; height: 24px; border-radius: 6px; flex: none; }
   .mourners { font-family: "Noto Sans KR", sans-serif; font-size: 15px; line-height: 1.9; }
   .mourners b { display: inline-block; min-width: 48px; font-weight: 500; opacity: .6; font-size: 13.5px; }
   details.accts summary { cursor: pointer; font-size: 14px; font-weight: 700; padding: 12px 0 6px; font-family: "Noto Sans KR", sans-serif; }
@@ -93,7 +95,7 @@
   .t-night .photo { aspect-ratio: 4/5; margin: 0 20px; border: 1px solid #b89a63; background-size: cover; background-position: center; }
   .t-night .acct { background: #222; } .t-night .acct button { background: #b89a63; color: #141414; }
   .t-night .wreath { background: #1f1f1f; border: 1px solid #3a3326; } .t-night .wreath .btn { background: #b89a63; color: #141414; }
-  .t-night .pre, .t-night .maps.cal a, .t-night .cm input, .t-night .cm textarea, .t-night .rsvp, .t-night .rsvp .rb, .t-night details.accts.grp { background: #1f1f1f; color: inherit; border-color: #3a3326; }
+  .t-night .pre, .t-night .maps a, .t-night .maps.cal a, .t-night .cm input, .t-night .cm textarea, .t-night .rsvp, .t-night .rsvp .rb, .t-night details.accts.grp { background: #1f1f1f; color: inherit; border-color: #3a3326; }
   .t-night .share button, .t-night .share a { border-color: #3a3326; }
   .t-night .gal.gl-p img { border-color: #2a2a2a; }
   /* 청첩장 — 파스텔 */
@@ -173,7 +175,7 @@
   .t-poster .band .name { font-size: 40px; font-weight: 800; line-height: 1.08; letter-spacing: -1px; margin: 8px 0 10px; color: #fff; }
   .t-poster .band .name span { display: block; font-size: 15px; font-weight: 500; letter-spacing: 4px; color: #d9c08f; margin: 4px 0; }
   .t-poster .band .sub { font-size: 13px; letter-spacing: 2px; color: #bbb; border-top: 1px solid rgba(255,255,255,.25); padding-top: 10px; }
-  .t-poster .acct, .t-poster .wreath, .t-poster .pre, .t-poster .maps.cal a, .t-poster .cm input, .t-poster .cm textarea, .t-poster .rsvp, .t-poster .rsvp .rb, .t-poster details.accts.grp { background: #1d1d1d; color: inherit; border-color: #333; }
+  .t-poster .acct, .t-poster .wreath, .t-poster .pre, .t-poster .maps a, .t-poster .maps.cal a, .t-poster .cm input, .t-poster .cm textarea, .t-poster .rsvp, .t-poster .rsvp .rb, .t-poster details.accts.grp { background: #1d1d1d; color: inherit; border-color: #333; }
   .t-poster .acct button, .t-poster .wreath .btn, .t-poster .fab { background: #d9c08f; color: #111; }
   .t-poster .share button, .t-poster .share a { border-color: #333; }
   /* 청첩장 — 한복·청홍 */
@@ -198,6 +200,12 @@
   .fn-myeong, .fn-myeong .msg, .fn-myeong .band .name { font-family: "Nanum Myeongjo", serif !important; }
   .fn-batang, .fn-batang .msg, .fn-batang .band .name { font-family: "Gowun Batang", serif !important; }
   .fn-gothic, .fn-gothic .msg, .fn-gothic .band .name { font-family: "Noto Sans KR", sans-serif !important; }
+  .fn-serif, .fn-serif .msg, .fn-serif .band .name { font-family: "Noto Serif KR",serif !important; }
+  .fn-song, .fn-song .msg, .fn-song .band .name { font-family: "Song Myung",serif !important; }
+  .fn-dodum, .fn-dodum .msg, .fn-dodum .band .name { font-family: "Gowun Dodum",sans-serif !important; }
+  .fn-brush .msg, .fn-brush .band .name { font-family: "Nanum Brush Script",cursive !important; }
+  .fn-gaegu .msg, .fn-gaegu .band .name { font-family: "Gaegu",cursive !important; }
+  .fn-brush .msg { font-size: 24px; line-height: 1.6; } .fn-brush .band .name { font-size: 40px; } .fn-gaegu .msg { font-size: 19px; line-height: 1.7; } .fn-gaegu .band .name { font-size: 32px; font-weight: 700; }
   .fn-pen .msg, .fn-pen .band .name { font-family: "Nanum Pen Script", cursive !important; }
   .fn-pen .msg { font-size: 23px; } .fn-pen .band .name { font-size: 38px; }
   .acx .acct button, .acx .wreath .btn, .acx .fab, .acx .rsvp button.on { background: var(--ac) !important; color: #fff !important; }
@@ -304,7 +312,8 @@
   .t-white .dday, .t-type .dday { background: #f1f1f1; }
   /* 꽃 그림(card-art.js) */
   .art { display: block; width: 100%; height: auto; }
-  .fa { width: 84px; margin: 0 auto 14px; } .fa.lo { width: 104px; }
+  .fa { width: 84px; margin: 0 auto 14px; } .fa.lo { width: 104px; } .fa.ca { width: 118px; }
+  .band .name .hn { font-size: .78em; color: inherit !important; }
   .wa { width: 240px; max-width: 80%; margin: 6px auto 4px; }
   .t-pastel .wa { margin-bottom: 14px; }
   .t-classic .band.np { min-height: 220px; align-items: center; padding: 30px 20px; background: #a8917a; } .t-classic .np .wa { width: 180px; margin-bottom: 14px; }
@@ -313,7 +322,7 @@
   @media print {
     body { background: #fff; }
     .card { max-width: none; min-height: 0; }
-    .tools, .share, .fab, .cm form, .cm .more, .foot, .exp, .toast, .wreath, .maps a, .acct button { display: none !important; }
+    .tools, .share, .fab, .addr button, .cm form, .cm .more, .foot, .exp, .toast, .wreath, .maps a, .acct button { display: none !important; }
     .band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
   .msg { text-align: center; font-size: 15px; line-height: 2; margin: 4px 0 18px; white-space: pre-line; }
@@ -324,7 +333,7 @@
 <body>
 <div id="app"></div>
 <div class="toast" id="toast"></div>
-<script src="/card-art.js?v=20261231a"></script>
+<script src="/card-art.js?v=20261231c"></script>
 <script>
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function toast(m){ var t=document.getElementById("toast"); t.textContent=m; t.classList.add("on"); setTimeout(function(){ t.classList.remove("on"); },1600); }
@@ -339,9 +348,9 @@ function decode(){
 function mapsHtml(place, addr){
   var q=encodeURIComponent(place||addr||"");
   if(!q) return "";
-  return '<div class="maps"><a class="km" href="https://map.kakao.com/link/search/'+q+'" target="_blank" rel="noopener">카카오맵</a>'
-    +'<a class="nm" href="https://map.naver.com/p/search/'+q+'" target="_blank" rel="noopener">네이버 지도</a>'
-    +(addr?'<div class="addr">'+esc(addr)+'</div>':'')+'</div>';
+  return '<div class="maps"><a class="km" href="https://map.kakao.com/link/search/'+q+'" target="_blank" rel="noopener"><img src="/icons/app-kakaomap.png" alt="">카카오맵</a>'
+    +'<a class="nm" href="https://map.naver.com/p/search/'+q+'" target="_blank" rel="noopener"><img src="/icons/app-navermap.png" alt="">네이버 지도</a>'
+    +(addr?'<div class="addr"><span>'+esc(addr)+'</span> <button type="button" data-copy="'+esc(addr)+'">주소 복사</button></div>':'')+'</div>';
 }
 // 달력에 넣기(10/20): 아이폰은 .ics 파일을 열면 '캘린더에 추가'가 뜨고, 안드로이드는 구글 캘린더 링크가 편하다.
 function calEvent(d){
@@ -355,7 +364,11 @@ function icsStamp(t){ function z(n){ return (n<10?"0":"")+n; } return t.getFullY
 function calHtml(d){
   var e=calEvent(d); if(!e) return "";
   var g="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(e.title)+"&dates="+icsStamp(e.start)+"/"+icsStamp(e.end)+"&ctz=Asia/Seoul&location="+encodeURIComponent(e.where)+"&details="+encodeURIComponent(location.href.split("#")[0]);
-  return '<div class="maps cal"><a href="#" data-ics="1">📅 달력에 넣기</a><a href="'+esc(g)+'" target="_blank" rel="noopener">구글 캘린더</a></div>';
+  // 애플 기기에선 파일을 열면 애플 캘린더가 뜬다. 다른 폰은 쓰던 달력 앱이 열려 앱 이름을 못 박지 않는다
+  var ap=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
+    a1='<a href="#" data-ics="1">'+(ap?'<img src="/icons/app-acal.png" alt="">애플 캘린더':'내 폰 달력')+'</a>',
+    a2='<a href="'+esc(g)+'" target="_blank" rel="noopener"><img src="/icons/app-gcal.png" alt="">구글 캘린더</a>';
+  return '<div class="maps cal">'+(ap?a1+a2:a2+a1)+'</div>';
 }
 function icsEsc(v){ return String(v||"").replace(/([,;\\])/g,"\\$1").replace(/\n/g,"\\n"); }
 // 저절로 넘어가기(f): 3.5초마다 다음 사진으로 서서히 바뀐다
@@ -415,7 +428,7 @@ function orderUrl(p){
   if(CUR && CUR.ref) p.ref=CUR.ref;                // 파트너 코드(상조·식장)도 따라간다
   var u=new URLSearchParams(Object.assign({ from:"card" }, p)); Object.keys(p).forEach(function(k){ if(!p[k]) u.delete(k); }); return "/?"+u.toString();
 }
-var FUN_WORD={ "": "별세", "기독교":"소천", "천주교":"선종", "불교":"입적" };
+var FUN_WORD={ "": "별세", "기독교":"소천", "천주교":"선종", "불교":"별세" };
 var STATE={ server:false, id:"", comments:[], expiresAt:"", kakaoKey:"", rsvp:false };
 // 주문 마감 — 사이트 당일 배송 기준(평일 18시 · 주말 16시까지 주문 시 당일). 발인·예식 시각에 비춰 말을 고른다.
 function cutoffHour(d){ var w=d.getDay(); return (w===0||w===6)?16:18; }
@@ -528,7 +541,14 @@ var ORD_F=["msg","people","info","acc","wreath","cm"], ORD_W=["msg","people","ga
 function ogName(d){ return d.k==="f" ? "f-"+(FTHEMES.indexOf(d.theme)>=0?d.theme:"mono") : "w-"+(WTHEMES.indexOf(d.theme)>=0?d.theme:"classic"); }
 function fth(d){ return FTHEMES.indexOf(d.theme)>=0?d.theme:"mono"; }
 // 카드 바깥 — 디자인 + 꾸미기(글꼴 fn-*, 강조색 --ac). 강조색은 정해진 색만(서버가 거른다).
+// 자주 안 쓰는 글꼴은 고른 카드에서만 받는다
+var MORE_FONTS={ serif:"Noto+Serif+KR:wght@400;700", song:"Song+Myung", dodum:"Gowun+Dodum", gaegu:"Gaegu:wght@400;700" };
+function needFont(k){
+  if(!MORE_FONTS[k] || document.getElementById("font-"+k)) return;
+  var l=document.createElement("link"); l.id="font-"+k; l.rel="stylesheet"; l.href="https://fonts.googleapis.com/css2?family="+MORE_FONTS[k]+"&display=swap"; document.head.appendChild(l);
+}
 function cardOpen(d){
+  needFont(d.font);
   var th = d.k==="f" ? fth(d) : (WTHEMES.indexOf(d.theme)>=0?d.theme:"classic");
   var cls="card t-"+th+(d.font?" fn-"+d.font:"")+(d.ac?" acx":"");
   return '<div class="'+cls+'"'+(d.ac?' style="--ac:'+esc(d.ac)+'"':'')+'>';
@@ -541,9 +561,9 @@ function arrange(d, parts, def){
 }
 // 부고 머리 — 디자인마다 다르다. 감사 인사장도 같이 쓴다(h·sub 만 바꿔서).
 function funHead(d, h, sub){
-  var th=fth(d), name='故 '+esc(d.name)+(th==="mono"||th==="navy"?'':' 님'), sb='<div class="sub">'+sub+'</div>';
+  var th=fth(d), hn=d.hn?' <span class="hn">'+esc(d.hn)+'</span>':'', name='故 '+esc(d.name)+hn+(th==="mono"||th==="navy"||(d.hn&&d.rel==="기독교")?'':' 님'), sb='<div class="sub">'+sub+'</div>';
   if(th==="gukhwa") return '<div class="band"><div class="fa">'+cardArt("gukhwa")+'</div><div class="h">'+(h==="訃 告"?"부 고":h)+'</div><div class="name">'+name+'</div>'+sb+'</div>';
-  if(th==="cross") return '<div class="band"><div class="cr"></div><div class="h">'+(h==="訃 告"?"부 고":h)+'</div><div class="name">'+name+'</div>'+sb+'</div>';
+  if(th==="cross") return '<div class="band">'+(d.rel==="천주교"?'<div class="fa ca">'+cardArt("cath")+'</div>':'<div class="cr"></div>')+'<div class="h">'+(h==="訃 告"?"부 고":h)+'</div><div class="name">'+name+'</div>'+sb+'</div>';
   if(th==="lotus") return '<div class="band"><div class="fa lo">'+cardArt("lotus")+'</div><div class="h">'+h+'</div><div class="name">'+name+'</div>'+sb+'</div>';
   if(th==="lily") return '<div class="band"><div class="fa">'+cardArt("lily")+'</div><div class="h">'+(h==="訃 告"?"부 고":h)+'</div><div class="name">'+name+'</div>'+sb+'</div>';
   if(th==="ink") return '<div class="band"><div class="h">'+(h==="訃 告"?"訃告":h.replace(/\s/g,""))+'</div><div class="tx"><div class="name">'+name+'</div>'+sb+'</div></div>';
@@ -555,7 +575,7 @@ function renderFuneral(d){
   var mourners=(d.m||[]).filter(function(x){ return x && x.n; });
   var chief=(mourners[0]||{}).n||"";
   var head = funHead(d, "訃 告", (d.age?'향년 '+esc(d.age)+'세 · ':'')+esc(kDate(d.died))+' '+word);
-  var msg = d.msg || "삼가 고인의 명복을 빕니다.\n생전에 베풀어 주신 은혜에 감사드리며\n삼가 알려드립니다.";
+  var msg = d.msg || cardFunMsg(d.rel);
   var dl=deadline(d);
   // d.nb = 파트너가 화환 버튼을 꺼 둔 링크(장례식장 안 꽃집과 겹치지 않게, 10/20). 유족 뜻 문구도 없이 조용히 뺀다.
   var wreath = d.nb ? '' : d.noWreath ? '<p class="promise" style="margin-top:20px;font-size:13.5px;opacity:.85;font-family:\'Noto Sans KR\',sans-serif;">유족의 뜻에 따라 화환은 정중히 사양합니다.</p>' :

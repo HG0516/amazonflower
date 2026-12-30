@@ -52,6 +52,12 @@
       for (i = 0; i < 6; i++) { a = (i * 60 + 28) * Math.PI / 180; s += stem("M46 44L" + n(46 + Math.sin(a) * 15) + " " + n(44 - Math.cos(a) * 15), "#c3cfb4", 1) + dot(46 + Math.sin(a) * 16, 44 - Math.cos(a) * 16, 1.7, "#c89a55"); }
       return svg(100, 114, s);
     },
+    // 천주교 — 십자가 아래 백합 가지
+    cath: function () {
+      var c = "#5d6b7a";
+      return svg(120, 92, '<path d="M58 6h4v14h12v4H62v34h-4V24H46v-4h12z" fill="' + c + '"/>'
+        + sprig(55, 74, -1, 5, 17, "#a4b69a", "#8a9c80") + sprig(65, 74, 1, 5, 17, "#a4b69a", "#8a9c80") + ring(60, 73, 6, 12, 4, 0, "#fff", "#b9c6ae", 1) + dot(60, 73, 1.8, "#c89a55"));
+    },
     // 연꽃
     lotus: function () {
       var L = "#c79e95", s = "";
@@ -74,4 +80,12 @@
   function cardArt(k) { return ART[k] ? ART[k]() : ""; }
   if (typeof module !== "undefined" && module.exports) module.exports = cardArt;
   root.cardArt = cardArt;
+  // 인사말을 비웠을 때 — 유족이 알리는 말이라 '명복을 빕니다'는 쓰지 않는다(기독교·천주교에는 맞지도 않는다)
+  var FUN_MSG = {
+    "": "생전에 베풀어 주신 은혜에 감사드리며\n삼가 부고를 전해 드립니다.",
+    "기독교": "하나님의 부르심을 받아\n주님 품에 안기셨습니다.\n유가족을 위해 기도해 주시면 감사하겠습니다.",
+    "천주교": "하느님의 품 안에서 선종하셨습니다.\n영원한 안식을 위해\n기도해 주시면 감사하겠습니다.",
+    "불교": "세상 인연을 다하고 떠나셨습니다.\n극락왕생을 함께 빌어 주시면\n감사하겠습니다."
+  };
+  root.cardFunMsg = function (rel) { return FUN_MSG[rel || ""] || FUN_MSG[""]; };
 })(typeof window !== "undefined" ? window : globalThis);
