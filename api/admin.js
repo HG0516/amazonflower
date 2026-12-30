@@ -994,6 +994,21 @@ export default async function handler(req, res) {
       await audit("create_account_link", "corp", "corporate_account_link");
       return res.status(200).json({ ok: true, url: `${ORIGIN}/corp.html?corp=${regno}&t=${tok}` });
     }
+    // 한 달 치 법인 주문(12/30) → 관리 화면이 거래명세서·계산서 목록 엑셀로 만든다. 주문 목록(최근 200건)에 안 걸리게 달로 따로 읽는다.
+    if (body.action === "month") {
+      if (auth.role !== "owner") return res.status(403).json({ error: "사장님만 볼 수 있어요." });
+      const m = /^(20\d\d)-(0[1-9]|1[0-2])$/.exec(String(body.month || ""));
+      if (!m) return res.status(400).json({ error: "달을 다시 골라 주세요." });
+      const at = (mon) => new Date(Date.UTC(+m[1], mon, 1) - 9 * 3600e3).toISOString();   // 한국 시각 그 달 1일 0시
+      const cols = "order_id,created_at,status,product_label,amount,paid_amount,payment_method,sender_name,recipient_name,canceled_at,cancel_requested_at,corp_name,corp_regno,corp_email,corp_ceo,corp_addr,invoice_issued";
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?corp_name=not.is.null&created_at=gte.${at(+m[2] - 1)}&created_at=lt.${at(+m[2])}&select=${cols}&order=created_at.asc&limit=1000`, { headers: sb });
+      if (!r.ok) { console.error("corp month fail", r.status, await r.text().catch(() => "")); return res.status(502).json({ error: "법인 주문을 불러오지 못했어요." }); }
+      const orders = await r.json().catch(() => null);
+      if (!Array.isArray(orders)) return res.status(502).json({ error: "법인 주문을 불러오지 못했어요." });
+      if (orders.length >= 1000) return res.status(409).json({ error: "한 달 주문이 1,000건을 넘어 한 번에 만들 수 없어요." });
+      await audit("export_month", "corp", m[0], `orders=${orders.length}`);
+      return res.status(200).json({ ok: true, orders });
+    }
     // 계산서 발행완료 표시 → 거래처 대시보드에 '발행완료/대기'로 보임 (invoice_issued 컬럼)
     if (body.action === "invoice") {
       const oid = String(body.order_id || "").trim();
