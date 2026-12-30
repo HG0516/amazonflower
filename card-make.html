@@ -7,9 +7,10 @@
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#1f4733" />
 <link rel="icon" href="/favicon.ico">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Nanum+Myeongjo:wght@700;800&family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Nanum+Myeongjo:wght@700;800&family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=Noto+Serif+KR&family=Song+Myung&family=Gowun+Dodum&family=Gaegu&display=swap" rel="stylesheet">
 <script src="/address-search.js" defer></script>
-<script src="/card-msgs.js?v=20261020b" defer></script>
+<script src="/card-art.js?v=20261231c"></script>
+<script src="/card-msgs.js?v=20261231c" defer></script>
 <!--
   무료 부고장·청첩장 만들기(2026-10-06 정식판).
   - 장례식장·장지: data/funeral-homes.json · data/burial-places.json(공공데이터, scripts/build-funeral-data.py)에서 이름으로 찾기
@@ -58,6 +59,8 @@
   textarea { min-height: 92px; resize: vertical; line-height: 1.7; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .two label { margin-top: 14px; }
+  .two > * { min-width: 0; }   /* 날짜·시간 칸이 카드 밖으로 밀려나지 않게 */
+  input[type=date], input[type=time] { min-width: 0; padding-left: 10px; padding-right: 8px; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .pills button { padding: 9px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
   .pills button.on { border-color: var(--green); background: #e9f1ec; color: var(--green); font-weight: 700; }
@@ -73,7 +76,7 @@
   .gal-mk .no { position: absolute; left: 4px; bottom: 4px; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; line-height: 18px; }
   .gl-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 10px; }
   .gl-pills button { padding: 10px 4px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
-  .gl-pills button.on { border-color: var(--accent); background: #e8f1ea; color: var(--accent); font-weight: 700; }
+  .gl-pills button.on { border-color: var(--green); background: #e8f1ea; color: var(--green); font-weight: 700; }
   .gl-pills button i { display: block; height: 22px; margin: 0 auto 4px; width: 40px; font-style: normal; }
   /* 사진 메뉴·자르기 창 */
   .ph-ov { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
@@ -132,8 +135,16 @@
   .th { border: 2px solid transparent; border-radius: 14px; padding: 0; overflow: hidden; cursor: pointer; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.05), 0 0 0 1px var(--line); font: inherit; }
   .th.on { border-color: var(--green); box-shadow: 0 0 0 3px #d7e7dc; }
   .th .mini { height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: "Nanum Myeongjo", serif; }
+  .ma { width: 74px; margin: 3px 0; } .ma svg { display: block; width: 100%; height: auto; }
+  .ma[data-art="gukhwa"], .ma[data-art="lily"] { width: 38px; } .ma[data-art="lotus"] { width: 54px; }
   .th .nm { font-size: 13px; font-weight: 700; padding: 8px; display: flex; justify-content: space-between; align-items: center; }
   .th .nm span { font-weight: 400; font-size: 11.5px; color: var(--faint); }
+  .fonts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .fonts button { min-width: 0; padding: 12px 6px 9px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+  .fonts button.on { border-color: var(--green); background: #e9f1ec; }
+  .fonts .fs { display: block; height: 30px; line-height: 30px; font-size: 20px; white-space: nowrap; overflow: hidden; } .fonts small { font-size: 12.5px; color: var(--soft); }
+  .fonts [data-v=pen] .fs, .fonts [data-v=brush] .fs { font-size: 26px; }
+  @media (min-width: 900px) { .fonts { grid-template-columns: repeat(5, 1fr); } }
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
   .switch .tx { font-size: 14.5px; line-height: 1.6; } .switch .tx small { display: block; color: var(--faint); font-size: 12.5px; }
   .tg-sw { position: relative; width: 52px; height: 30px; flex: 0 0 auto; }
@@ -143,7 +154,7 @@
   .tg-sw input:checked + span { background: var(--green); }
   .tg-sw input:checked + span::after { transform: translateX(22px); }
   .msg-pills { margin-top: 8px; }
-  .msg-lib { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1.5px solid var(--accent); border-radius: 12px; background: #f3f8f4; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; text-align: left; }
+  .msg-lib { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1.5px solid var(--green); border-radius: 12px; background: #f3f8f4; color: var(--green); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; text-align: left; }
   .msg-lib span { font-weight: 400; font-size: 12.5px; color: var(--soft); }
   .ml-ov { position: fixed; inset: 0; z-index: 85; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
   .ml-sheet { width: 100%; max-width: 520px; max-height: 86vh; display: flex; flex-direction: column; background: #fff; border-radius: 16px 16px 0 0; }
@@ -151,7 +162,7 @@
   .ml-hd button { border: 0; background: none; font-size: 22px; cursor: pointer; width: 40px; height: 40px; }
   .ml-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
   .ml-tabs button { flex: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
-  .ml-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .ml-tabs button.on { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
   .ml-list { overflow-y: auto; padding: 12px 16px calc(16px + env(safe-area-inset-bottom,0px)); display: grid; gap: 10px; }
   .ml-it { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfaf7; font: inherit; font-size: 14px; line-height: 1.75; white-space: pre-line; text-align: center; cursor: pointer; font-family: "Gowun Batang", "Nanum Myeongjo", serif; color: var(--ink); }
   .ml-it:active { background: #eef5f0; }
@@ -249,8 +260,9 @@
           <div><label>향년 <small>(선택)</small></label><input id="f_age" inputmode="numeric" placeholder="82"></div>
           <div><label>별세일</label><input id="f_died" type="date"></div>
         </div>
-        <label>종교 <small>— 알맞은 말로 바뀌어요(별세·소천·선종·입적)</small></label>
+        <label>종교 <small>(인사말과 디자인이 맞게 바뀌어요)</small></label>
         <div class="pills" id="relPills"><button type="button" class="on" data-v="">일반</button><button type="button" data-v="기독교">기독교</button><button type="button" data-v="천주교">천주교</button><button type="button" data-v="불교">불교</button></div>
+        <div id="hnBox" class="hide"><label><span id="hnLb">세례명</span> <small>(선택)</small></label><input id="f_hn" maxlength="12" autocomplete="off"></div>
       </section>
 
       <section class="sec">
@@ -282,17 +294,17 @@
         <h2><b>4</b>꾸미기</h2>
         <div class="themes" id="thF">
           <button type="button" class="th on" data-t="mono"><div class="mini" style="background:#2b2b2b;color:#f3f1ec;"><div style="font-size:10px;letter-spacing:4px;opacity:.75">訃 告</div><div class="mn" style="font-size:17px;font-weight:800;margin-top:4px;">故 김영수</div></div><div class="nm">단정한 흑백 <span>가장 무난</span></div></button>
-          <button type="button" class="th" data-t="gukhwa"><div class="mini" style="background:#f4f1ea;color:#2c2a25;"><div style="width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#eee8d6 19% 34%,#fff 35% 50%,#e8e1cc 51% 66%,transparent 67%);box-shadow:0 0 0 1px #ddd5c0;"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">국화 은은 <span>따뜻하게</span></div></button>
+          <button type="button" class="th" data-t="gukhwa"><div class="mini" style="background:#f4f1ea;color:#2c2a25;"><div class="ma" data-art="gukhwa"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">국화 은은 <span>따뜻하게</span></div></button>
           <button type="button" class="th" data-t="cross"><div class="mini" style="background:#fbfbfa;color:#2a2e33;"><div style="position:relative;width:14px;height:22px;"><i style="position:absolute;left:6px;top:0;width:3px;height:22px;background:#5d6b7a"></i><i style="position:absolute;left:0;top:6px;width:14px;height:3px;background:#5d6b7a"></i></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">십자가 <span>기독교·천주교</span></div></button>
-          <button type="button" class="th" data-t="lotus"><div class="mini" style="background:#f6f3ee;color:#3a3530;"><div style="width:34px;height:18px;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 100%,#d9b8b0 0 40%,#eedad4 41% 70%,transparent 71%);"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">연꽃 <span>불교</span></div></button>
-          <button type="button" class="th" data-t="lily"><div class="mini" style="background:linear-gradient(#f2f5ef,#fdfdfb);color:#2c2f2a;"><div style="width:8px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #c9d4c0,-8px 4px 0 -1px #fff,8px 4px 0 -1px #fff;"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">흰 백합 <span>맑게</span></div></button>
+          <button type="button" class="th" data-t="lotus"><div class="mini" style="background:#f6f3ee;color:#3a3530;"><div class="ma" data-art="lotus"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">연꽃 <span>불교</span></div></button>
+          <button type="button" class="th" data-t="lily"><div class="mini" style="background:linear-gradient(#f2f5ef,#fdfdfb);color:#2c2f2a;"><div class="ma" data-art="lily"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">흰 백합 <span>맑게</span></div></button>
           <button type="button" class="th" data-t="ink"><div class="mini" style="background:#f1ead9;color:#23201b;flex-direction:row;gap:10px;"><div style="writing-mode:vertical-rl;font-family:'Nanum Brush Script',cursive;font-size:26px;line-height:1;">訃告</div><div class="mn" style="font-size:15px;font-weight:800;">故 김영수 님</div></div><div class="nm">먹글씨 <span>한지</span></div></button>
           <button type="button" class="th" data-t="navy"><div class="mini" style="background:#1f2a3d;color:#eef1f6;"><div style="font-size:10px;letter-spacing:4px;opacity:.75">訃 告</div><div class="mn" style="font-size:17px;font-weight:800;margin-top:4px;">故 김영수</div></div><div class="nm">남색 <span>검정 말고</span></div></button>
-          <button type="button" class="th" data-t="paper"><div class="mini" style="background:#fbfaf6 repeating-linear-gradient(180deg,transparent 0 13px,#e9e5da 13px 14px);color:#2a2721;"><div style="font-family:'Nanum Pen Script',cursive;font-size:15px;color:#8b8576;">삼가 알려 드립니다</div><div class="mn" style="font-size:15px;font-weight:800;margin-top:2px;">故 김영수 님</div></div><div class="nm">편지지 <span>감사 인사에도</span></div></button>
+          <button type="button" class="th" data-t="paper"><div class="mini" style="background:#fbfaf6;color:#2a2721;"><div style="font-family:'Nanum Pen Script',cursive;font-size:15px;color:#8b8576;">삼가 알려 드립니다</div><div class="mn" style="font-size:15px;font-weight:800;margin-top:2px;">故 김영수 님</div></div><div class="nm">편지지 <span>감사 인사에도</span></div></button>
         </div>
         <label>인사말 <small>(비우면 기본 문구)</small></label>
-        <textarea id="f_msg" placeholder="삼가 고인의 명복을 빕니다.&#10;생전에 베풀어 주신 은혜에 감사드리며&#10;삼가 알려드립니다."></textarea>
-        <button type="button" class="msg-lib" onclick="msgLib('f')">문구 고르기 <span>25가지</span></button>
+        <textarea id="f_msg" placeholder="생전에 베풀어 주신 은혜에 감사드리며&#10;삼가 부고를 전해 드립니다."></textarea>
+        <button type="button" class="msg-lib" onclick="msgLib('f')">문구 고르기 <span>31가지</span></button>
       </section>
     </div>
 
@@ -325,15 +337,15 @@
         <h2><b>3</b>꾸미기</h2>
         <div class="themes" id="thW">
           <button type="button" class="th on" data-t="classic"><div class="mini" style="background:linear-gradient(135deg,#d9c8b4,#b9a58e);color:#fff;"><div class="mn" style="font-size:16px;letter-spacing:2px;">민준 · 서연</div><div style="font-size:10px;margin-top:4px;letter-spacing:2px;">WEDDING</div></div><div class="nm">클래식 <span>사진 크게</span></div></button>
-          <button type="button" class="th" data-t="flower"><div class="mini" style="background:#fbf6f4;color:#4a3a3a;"><div class="mn" style="font-size:16px;">민준 <span style="color:#c98f88">&amp;</span> 서연</div><div style="width:46px;height:26px;margin-top:6px;border-radius:23px 23px 6px 6px;background:#f1dcd7;"></div></div><div class="nm">플라워 <span>꽃집이 만든 티</span></div></button>
+          <button type="button" class="th" data-t="flower"><div class="mini" style="background:#fbf6f4;color:#4a3a3a;"><div class="mn" style="font-size:16px;">민준 <span style="color:#c98f88">&amp;</span> 서연</div><div class="ma" data-art="flower"></div></div><div class="nm">플라워 <span>꽃집이 만든 티</span></div></button>
           <button type="button" class="th" data-t="white"><div class="mini" style="background:#fff;color:#222;"><div style="font:600 8px sans-serif;letter-spacing:2px;color:#999;">WEDDING INVITATION</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div><div style="width:40px;border-top:1px solid #ddd;margin-top:6px;"></div></div><div class="nm">미니멀 <span>깔끔한 흰색</span></div></button>
           <button type="button" class="th" data-t="hanji"><div class="mini" style="background:#f3ead8;color:#3b2a1e;"><div style="width:28px;height:28px;border-radius:50%;background:#a8322a;color:#f7e9c9;font-size:16px;line-height:28px;">囍</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div></div><div class="nm">전통 <span>한지·囍</span></div></button>
           <button type="button" class="th" data-t="night"><div class="mini" style="background:#141414;color:#f3e6c8;"><div style="border:1px solid #b89a63;padding:8px 14px;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#b89a63;">THE WEDDING OF</div><div class="mn" style="font-size:14px;margin-top:4px;">민준 <span style="color:#b89a63">&amp;</span> 서연</div></div></div><div class="nm">블랙 골드 <span>고급스럽게</span></div></button>
-          <button type="button" class="th" data-t="pastel"><div class="mini" style="background:radial-gradient(circle at 15% 25%,#f6dbe8 0 22%,transparent 23%),radial-gradient(circle at 88% 15%,#dfe6fb 0 26%,transparent 27%),#fbf8ff;color:#4b4560;"><div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#f3d6e4,#d9e0f8);box-shadow:0 0 0 3px #fff;"></div><div class="mn" style="font-size:15px;margin-top:6px;">민준 <span style="color:#e59ab8">♥</span> 서연</div></div><div class="nm">파스텔 <span>부드럽게</span></div></button>
-          <button type="button" class="th" data-t="garden"><div class="mini" style="background:#f4f7f1;color:#2f3b2c;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#6f8a64;">OUR WEDDING DAY</div><div class="mn" style="font-size:15px;margin-top:4px;">민준 <span style="color:#6f8a64">&amp;</span> 서연</div><div style="width:40px;height:20px;margin-top:5px;border-radius:6px;background:#c5d6bb;"></div></div><div class="nm">가든 <span>야외·초록</span></div></button>
-          <button type="button" class="th" data-t="water"><div class="mini" style="background:radial-gradient(ellipse at 15% 20%,rgba(244,190,196,.7) 0 20%,transparent 40%),radial-gradient(ellipse at 85% 80%,rgba(252,213,180,.7) 0 18%,transparent 38%),#fffaf7;color:#4d3b3b;"><div class="mn" style="font-size:16px;">민준 <span style="color:#e48f9b">♡</span> 서연</div></div><div class="nm">봄꽃 수채화 <span>화사하게</span></div></button>
-          <button type="button" class="th" data-t="letter"><div class="mini" style="background:#fbf7ef repeating-linear-gradient(180deg,transparent 0 13px,#ebe3d3 13px 14px);color:#3c3226;"><div style="font-family:'Nanum Pen Script',cursive;font-size:14px;color:#9a7b5a;">To. 소중한 분께</div><div class="mn" style="font-family:'Nanum Pen Script',cursive;font-size:22px;">민준 · 서연</div></div><div class="nm">편지지 <span>손글씨</span></div></button>
-          <button type="button" class="th" data-t="poster"><div class="mini" style="background:linear-gradient(180deg,#3b3a40,#15151a);color:#fff;align-items:flex-start;padding:0 12px;justify-content:flex-end;padding-bottom:10px;"><div style="font:700 7px sans-serif;letter-spacing:3px;color:#d9c08f;">THE WEDDING</div><div class="mn" style="font:800 17px 'Noto Sans KR',sans-serif;line-height:1.05;">민준<br>서연</div></div><div class="nm">영화 포스터 <span>사진 꽉 차게</span></div></button>
+          <button type="button" class="th" data-t="pastel"><div class="mini" style="background:radial-gradient(circle at 15% 25%,#f6dbe8 0 22%,transparent 23%),radial-gradient(circle at 88% 15%,#dfe6fb 0 26%,transparent 27%),#fbf8ff;color:#4b4560;"><div class="ma" data-art="pastel"></div><div class="mn" style="font-size:15px;margin-top:6px;">민준 <span style="color:#e59ab8">♥</span> 서연</div></div><div class="nm">파스텔 <span>부드럽게</span></div></button>
+          <button type="button" class="th" data-t="garden"><div class="mini" style="background:#f4f7f1;color:#2f3b2c;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#6f8a64;">OUR WEDDING DAY</div><div class="mn" style="font-size:15px;margin-top:4px;">민준 <span style="color:#6f8a64">&amp;</span> 서연</div><div class="ma" data-art="garden"></div></div><div class="nm">가든 <span>야외·초록</span></div></button>
+          <button type="button" class="th" data-t="water"><div class="mini" style="background:radial-gradient(ellipse at 15% 20%,rgba(244,190,196,.7) 0 20%,transparent 40%),radial-gradient(ellipse at 85% 80%,rgba(252,213,180,.7) 0 18%,transparent 38%),#fffaf7;color:#4d3b3b;"><div class="mn" style="font-size:16px;">민준 <span style="color:#e48f9b">♡</span> 서연</div><div class="ma" data-art="water"></div></div><div class="nm">봄꽃 수채화 <span>화사하게</span></div></button>
+          <button type="button" class="th" data-t="letter"><div class="mini" style="background:#fbf7ef;color:#3c3226;"><div style="font-family:'Nanum Pen Script',cursive;font-size:14px;color:#9a7b5a;">To. 소중한 분께</div><div class="mn" style="font-family:'Nanum Pen Script',cursive;font-size:22px;">민준 · 서연</div></div><div class="nm">편지지 <span>손글씨</span></div></button>
+          <button type="button" class="th" data-t="poster"><div class="mini" style="background:linear-gradient(180deg,#3b3a40,#15151a);color:#fff;align-items:flex-start;padding:0 12px;justify-content:flex-end;padding-bottom:10px;"><div style="font:700 7px sans-serif;letter-spacing:3px;color:#d9c08f;">THE WEDDING</div><div class="mn" style="font:800 17px 'Noto Sans KR',sans-serif;line-height:1.05;">민준<br>서연</div></div><div class="nm">영화 포스터 <span>사진 가득</span></div></button>
           <button type="button" class="th" data-t="hanbok"><div class="mini" style="background:#fbf7f0;color:#2e2a26;"><div style="width:70px;height:5px;background:linear-gradient(90deg,#2c4a7c 50%,#b23a3a 50%);margin-bottom:8px;"></div><div class="mn" style="font-size:15px;"><span style="color:#2c4a7c">민준</span> · <span style="color:#b23a3a">서연</span></div></div><div class="nm">청홍 한복 <span>전통 혼례</span></div></button>
           <button type="button" class="th" data-t="type"><div class="mini" style="background:#fff;color:#111;align-items:flex-start;padding:0 14px;"><div style="font:800 28px 'Noto Sans KR',sans-serif;letter-spacing:-1px;line-height:1;">10.24</div><div style="font:700 12px 'Noto Sans KR',sans-serif;margin-top:4px;">민준 / 서연</div></div><div class="nm">글자만 <span>사진 없어도</span></div></button>
         </div>
@@ -356,14 +368,17 @@
         <details style="margin-top:8px;"><summary style="font-size:12.5px;color:var(--faint);cursor:pointer;">사진 주소로 넣기</summary><input id="w_photo" placeholder="https://…jpg" style="margin-top:6px;"></details>
         <label>인사말 <small>(비우면 기본 문구)</small></label>
         <textarea id="w_msg" placeholder="서로를 아끼는 마음으로&#10;평생을 함께하려 합니다.&#10;귀한 걸음으로 축복해 주세요."></textarea>
-        <button type="button" class="msg-lib" onclick="msgLib('w')">문구 고르기 <span>39가지 · 직접 찾아뵙지 못하는 양해 문구도</span></button>
+        <button type="button" class="msg-lib" onclick="msgLib('w')">문구 고르기 <span>39가지</span></button>
       </section>
     </div>
 
+    <section class="sec" id="secFont">
+      <h2>글꼴</h2>
+      <div class="fonts" id="fontPills"><button type="button" class="on" data-v=""><span class="fs" style="font-family:inherit"></span><small>디자인대로</small></button><button type="button" data-v="myeong"><span class="fs" style="font-family:'Nanum Myeongjo',serif"></span><small>명조</small></button><button type="button" data-v="serif"><span class="fs" style="font-family:'Noto Serif KR',serif"></span><small>본명조</small></button><button type="button" data-v="batang"><span class="fs" style="font-family:'Gowun Batang',serif"></span><small>바탕</small></button><button type="button" data-v="song"><span class="fs" style="font-family:'Song Myung',serif"></span><small>송명</small></button><button type="button" data-v="gothic"><span class="fs" style="font-family:'Noto Sans KR',sans-serif"></span><small>고딕</small></button><button type="button" data-v="dodum"><span class="fs" style="font-family:'Gowun Dodum',sans-serif"></span><small>고운돋움</small></button><button type="button" data-v="pen"><span class="fs" style="font-family:'Nanum Pen Script',cursive"></span><small>손글씨</small></button><button type="button" data-v="brush"><span class="fs" style="font-family:'Nanum Brush Script',cursive"></span><small>붓글씨</small></button><button type="button" data-v="gaegu"><span class="fs" style="font-family:'Gaegu',cursive"></span><small>동글 손글씨</small></button></div>
+    </section>
+
     <section class="sec" id="secDeco">
-      <details id="decoBox"><summary class="deco-sum">더 꾸미기 <small>글꼴 · 강조색 · 칸 순서 · 큰 글씨 (선택)</small></summary>
-        <label>글꼴</label>
-        <div class="pills" id="fontPills"><button type="button" class="on" data-v="">디자인대로</button><button type="button" data-v="myeong" style="font-family:'Nanum Myeongjo',serif">명조</button><button type="button" data-v="batang" style="font-family:'Gowun Batang',serif">바탕</button><button type="button" data-v="gothic">고딕</button><button type="button" data-v="pen" style="font-family:'Nanum Pen Script',cursive;font-size:17px">손글씨</button></div>
+      <details id="decoBox"><summary class="deco-sum">더 꾸미기 <small>강조색 · 칸 순서 · 큰 글씨 (선택)</small></summary>
         <label>강조색 <small>(버튼·계좌·이름 사이 표시)</small></label>
         <div class="swatches" id="acSw"><button type="button" class="on" data-v="" title="디자인대로">기본</button></div>
         <label>칸 순서 <small>(위·아래 화살표로 옮겨요)</small></label>
@@ -463,7 +478,7 @@ function setDeco(d){
   $("fontPills").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x.dataset.v===FONT); });
   $("acSw").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x.dataset.v===ACC); });
   $("bigOn").checked=BIGD; drawOrd();
-  if(FONT||ACC||ORD||BIGD) $("decoBox").open=true;
+  if(ACC||ORD||BIGD) $("decoBox").open=true;
 }
 var READY=false, KAKAO="", RSVP_READY=false, EDIT=null, MG=null, EDITLINK="";   // 정식판 준비 여부 · 카카오 공유 키 · 고치는 중인 안내 {id,key}
 var RELS=["장남","장녀","차남","차녀","삼남","삼녀","배우자","며느리","사위","손자","손녀","외손","형제","자매","조카"];
@@ -491,12 +506,18 @@ function mode(k){
   preview();
 }
 function setTheme(boxId, t){ document.querySelectorAll("#"+boxId+" .th").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-t")===t); }); }
-function setRel(r){ REL=r||""; $("relPills").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-v")===REL); }); }
+// 종교를 고르면 기본 인사말과 이름 옆 호칭 칸(직분·세례명·법명)이 따라 바뀐다
+function relUi(){
+  var h={"기독교":["직분","예) 집사, 권사, 장로"],"천주교":["세례명","예) 베드로"],"불교":["법명","예) 보현행"]}[REL];
+  $("hnBox").classList.toggle("hide", !h); if(h){ $("hnLb").textContent=h[0]; $("f_hn").placeholder=h[1]; }
+  $("f_msg").placeholder=cardFunMsg(REL);
+}
+function setRel(r){ REL=r||""; relUi(); $("relPills").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-v")===REL); }); }
 document.querySelectorAll(".themes").forEach(function(box){ box.addEventListener("click", function(e){ var b=e.target.closest(".th"); if(!b) return;
   box.querySelectorAll(".th").forEach(function(x){ x.classList.toggle("on",x===b); });
   if(box.id==="thF"){ TF=b.getAttribute("data-t"); TF_PICKED=true; } else TW=b.getAttribute("data-t"); preview(); }); });
 $("relPills").addEventListener("click", function(e){ var b=e.target.closest("button"); if(!b) return;
-  this.querySelectorAll("button").forEach(function(x){ x.classList.toggle("on",x===b); }); REL=b.getAttribute("data-v");
+  this.querySelectorAll("button").forEach(function(x){ x.classList.toggle("on",x===b); }); if(REL!==b.getAttribute("data-v")) $("f_hn").value=""; REL=b.getAttribute("data-v"); relUi();
   if(!TF_PICKED){ TF={"기독교":"cross","천주교":"cross","불교":"lotus"}[REL]||"mono"; setTheme("thF",TF); }
   preview(); });
 document.querySelectorAll(".msg-pills").forEach(function(p){ p.addEventListener("click", function(e){ var b=e.target.closest("button"); if(!b) return;
@@ -599,6 +620,7 @@ function data(){
     d={ k:"f", theme:TF, name:v("f_name"), age:v("f_age"), died:v("f_died"), rel:REL,
         m:[].map.call(document.querySelectorAll("#mList .rowm"), function(r){ return { r:r.querySelector("select").value, n:r.querySelector("input").value.trim() }; }).filter(function(x){ return x.n; }),
         venue:v("f_venue"), room:v("f_room"), tel:v("f_tel"), addr:v("f_addr"), burial:v("f_burial"), outDate:v("f_outDate"), out:v("f_out") };
+    if(REL && v("f_hn")) d.hn=v("f_hn");
     if(v("f_msg")) d.msg=v("f_msg");
   }else{
     d={ k:"w", theme:TW, g:v("w_g"), b:v("w_b"), gp:v("w_gp"), bp:v("w_bp"), date:v("w_date"), time:v("w_time"),
@@ -646,7 +668,7 @@ function setHero(k){
     $("chips").innerHTML='<span>회원가입 없음</span><span>광고 없음</span><span>3분이면 끝</span><span>장례식장 1,117곳 검색</span>'+(READY?'<span>보낸 뒤에도 고치기</span><span>조문 글</span><span>발인 7일 뒤 자동 삭제</span>':'');
     document.title="무료 모바일 부고장 만들기 — 꽃안부";
   } else {
-    h.textContent="모바일 청첩장 만들기"; p.textContent="사진·계좌·지도·방명록까지. 디자인 6가지에서 골라요.";
+    h.textContent="모바일 청첩장 만들기"; p.textContent="디자인 12가지 중에 골라 보세요.";
     $("chips").innerHTML='<span>무료</span><span>광고 없음</span><span>사진 8장</span><span>인사말 39가지</span>'+(READY?'<span>보낸 뒤에도 고치기</span><span>축하 방명록</span>'+(RSVP_READY?'<span>참석 여부</span>':'')+'<span>예식 30일 뒤 자동 삭제</span>':'');
     document.title="무료 모바일 청첩장 만들기 — 꽃안부";
   }
@@ -656,6 +678,7 @@ if(PATHK) setHero(PATHK);
 function msgLib(k){
   var groups=((window.CARD_MSGS||{})[k]||[]).filter(function(g){ return TY==="t" ? g.ty==="t" : g.ty!=="t"; }); if(!groups.length){ toast("문구를 불러오지 못했어요"); return; }
   var id=k==="f"?"f_msg":"w_msg", cur=0;
+  if(k==="f" && REL) groups.forEach(function(g,i){ if(g.rel===REL) cur=i; });   // 고른 종교 문구부터
   var ov=document.createElement("div"); ov.className="ml-ov";
   ov.innerHTML='<div class="ml-sheet"><div class="ml-hd">'+(TY==="t"?"감사 인사말":k==="f"?"부고 인사말":"청첩장 인사말")+'<button type="button" aria-label="닫기">✕</button></div><div class="ml-tabs"></div><div class="ml-list"></div></div>';
   function fillNames(t){ if(k!=="w") return v("f_name") ? t.replace(/故 ○○/g, "故 "+v("f_name")) : t;   /* 회사·단체 문구의 ○○부·○○○ 는 그대로 둔다 */ var n=0, g=v("w_g"), b=v("w_b"); return t.replace(/○○/g,function(){ n++; return (n===1?g:b)||"○○"; }); }
@@ -676,7 +699,7 @@ function msgLib(k){
     else ta.value=t;
     ov.remove(); preview(); toast(groups[cur].add?"덧붙였어요":"인사말을 바꿨어요");
   };
-  draw(); document.body.appendChild(ov);
+  document.body.appendChild(ov); draw();
 }
 function applyPartnerLink(){
   var q=new URLSearchParams(location.search);
@@ -822,7 +845,7 @@ function fill(d){
   try{ if(location.pathname!==KPATH(d.k)) history.replaceState(null,"",KPATH(d.k)+location.search+location.hash); }catch(_){}
   if(d.k==="f"){
     TF=FTH.indexOf(d.theme)>=0?d.theme:"mono"; TF_PICKED=true; setTheme("thF",TF); setRel(d.rel);
-    ["name","age","died","venue","room","tel","addr","burial","outDate","out","msg"].forEach(function(k){ $("f_"+k).value=d[k]||""; });
+    ["name","age","died","hn","venue","room","tel","addr","burial","outDate","out","msg"].forEach(function(k){ $("f_"+k).value=d[k]||""; });
     $("mList").innerHTML=""; (d.m||[]).forEach(function(x){ addM(x.r,x.n); }); if(!(d.m||[]).length) addM("장남");
   }else{
     TW=WTH.indexOf(d.theme)>=0?d.theme:"classic"; setTheme("thW",TW);
@@ -853,6 +876,7 @@ function preview(){
     ["pvFrame","pvFrame2"].forEach(function(id){ var f=$(id); if(!f) return;
       if(!f.getAttribute("src")) f.setAttribute("src","/card.html"+h);
       else try{ f.contentWindow.location.replace("/card.html"+h); }catch(_){ f.setAttribute("src","/card.html"+h); } });
+    var fsn=K==="f" ? "故 "+(v("f_name")||"김영수") : (v("w_g")||"민준")+" · "+(v("w_b")||"서연"); document.querySelectorAll("#fontPills .fs").forEach(function(el){ el.textContent=fsn; });
     // 테마 카드의 이름도 따라 바뀐다
     var nm=v("f_name")||"김영수"; document.querySelectorAll("#thF .mn").forEach(function(el){ var t=el.closest(".th").getAttribute("data-t"); el.textContent= (t==="mono"||t==="navy") ? "故 "+nm : "故 "+nm+" 님"; });
   },220);
@@ -865,8 +889,9 @@ var WD=["일","월","화","수","목","금","토"];
 function kDate(s){ var m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return ""; var d=new Date(+m[1],+m[2]-1,+m[3]); return (+m[2])+"월 "+(+m[3])+"일("+WD[d.getDay()]+")"; }
 function kTime(hm){ var m=String(hm||"").match(/^(\d{1,2}):(\d{2})$/); if(!m) return ""; var h=+m[1], mi=+m[2]; return (h<12?"오전 ":"오후 ")+((h%12)||12)+"시"+(mi?" "+mi+"분":""); }
 var SMS="";
-function titleOf(d){ if(d.ty==="t") return d.k==="f" ? "故 "+d.name+" 님 장례 감사 인사" : d.g+" ♥ "+d.b+" 감사 인사"; return d.k==="f" ? "[부고] 故 "+d.name+" 님 "+({"기독교":"소천","천주교":"선종","불교":"입적"}[d.rel]||"별세") : d.tt===1 ? d.g+" · "+d.b+", 저희 결혼해요" : d.tt===2 ? "[청첩장] "+d.g+" ♥ "+d.b : d.g+" ♥ "+d.b+" 결혼합니다"; }
+function titleOf(d){ if(d.ty==="t") return d.k==="f" ? "故 "+d.name+" 님 장례 감사 인사" : d.g+" ♥ "+d.b+" 감사 인사"; return d.k==="f" ? "[부고] 故 "+d.name+" 님 "+({"기독교":"소천","천주교":"선종","불교":"별세"}[d.rel]||"별세") : d.tt===1 ? d.g+" · "+d.b+", 저희 결혼해요" : d.tt===2 ? "[청첩장] "+d.g+" ♥ "+d.b : d.g+" ♥ "+d.b+" 결혼합니다"; }
 function descOf(d){ if(d.ty==="t") return d.k==="f" ? "보내 주신 위로에 감사드립니다" : "보내 주신 축하에 감사드립니다"; return d.k==="f" ? [d.venue+(d.room?" "+d.room:""), d.out?("발인 "+kDate(d.outDate)+" "+kTime(d.out)):""].filter(Boolean).join(" · ") : [kDate(d.date)+" "+kTime(d.time), d.venue].filter(Boolean).join(" · "); }
+[].forEach.call(document.querySelectorAll("[data-art]"), function(e){ e.innerHTML=cardArt(e.getAttribute("data-art")); });
 var FTH=["mono","gukhwa","cross","lotus","lily","ink","navy","paper"], WTH=["classic","flower","white","hanji","night","pastel","garden","water","letter","poster","hanbok","type"];
 // 디자인마다 카톡 그림이 있다(card.html ogName·lib/cards.mjs cardImage 와 같게)
 var FTHEMES=["mono","gukhwa","cross","lotus","lily","ink","navy","paper"], WTHEMES=["classic","flower","white","hanji","night","pastel","garden","water","letter","poster","hanbok","type"];
@@ -882,14 +907,14 @@ function setThanks(on){
   ["secFV","secWE","secAcc","secWr"].forEach(function(id){ var e=$(id); if(e) e.classList.toggle("hide", on); });
   // 보이는 칸만 1,2,3… 다시 번호
   [["fF"],["fW"]].forEach(function(x){ var n=0; [].forEach.call(document.querySelectorAll("#"+x[0]+" > section"), function(sec){ if(sec.classList.contains("hide")) return; var b=sec.querySelector("h2 > b"); if(b) b.textContent=++n; }); });
-  [].forEach.call(document.querySelectorAll(".msg-lib span"), function(sp){ sp.textContent = on ? "감사 인사 문구" : (sp.parentNode.getAttribute("onclick").indexOf("'f'")>=0 ? "25가지" : "39가지 · 직접 찾아뵙지 못하는 양해 문구도"); });
+  [].forEach.call(document.querySelectorAll(".msg-lib span"), function(sp){ sp.textContent = on ? "감사 인사 문구" : (sp.parentNode.getAttribute("onclick").indexOf("'f'")>=0 ? "31가지" : "39가지"); });
   if(typeof K!=="undefined") setHero(K);
   if($("ordList")){ ORD=null; drawOrd(); }
 }
 // 부고장·청첩장에서 '감사 인사장' → 이름·상주·사진·디자인만 들고 같은 종류 화면으로
 function goThanks(){
   var d=(MG && MG.data) || data(), keep = d.k==="f"
-    ? { k:"f", name:d.name, rel:d.rel, m:d.m, theme:d.theme, font:d.font, ac:d.ac }
+    ? { k:"f", name:d.name, rel:d.rel, hn:d.hn, m:d.m, theme:d.theme, font:d.font, ac:d.ac }
     : { k:"w", g:d.g, b:d.b, gp:d.gp, bp:d.bp, theme:d.theme, photo:d.photo, gal:d.gal, gl:d.gl, font:d.font, ac:d.ac };
   try{ sessionStorage.setItem("af_thanks", JSON.stringify(keep)); }catch(_){}
   location.href=KPATH(d.k)+"?ty=t"+(d.ref?"&ref="+encodeURIComponent(d.ref):"")+(d.nb?"&nb=1":"");
@@ -1096,7 +1121,7 @@ if(TY==="t"){
   try{ var tk=JSON.parse(sessionStorage.getItem("af_thanks")||"null"); sessionStorage.removeItem("af_thanks");
     if(tk && tk.k===K){
       setDeco({ font:tk.font, ac:tk.ac });
-      if(K==="f"){ $("f_name").value=tk.name||""; setRel(tk.rel||""); if(tk.theme){ TF=tk.theme; TF_PICKED=true; setTheme("thF",TF); } if((tk.m||[]).length){ $("mList").innerHTML=""; tk.m.forEach(function(x){ addM(x.r,x.n); }); } }
+      if(K==="f"){ $("f_name").value=tk.name||""; setRel(tk.rel||""); $("f_hn").value=tk.hn||""; if(tk.theme){ TF=tk.theme; TF_PICKED=true; setTheme("thF",TF); } if((tk.m||[]).length){ $("mList").innerHTML=""; tk.m.forEach(function(x){ addM(x.r,x.n); }); } }
       else { ["g","b","gp","bp","photo"].forEach(function(f){ $("w_"+f).value=tk[f]||""; }); showPhotoPv(tk.photo||""); if(tk.theme){ TW=tk.theme; setTheme("thW",TW); } GAL=(tk.gal||[]).slice(0,8); GL=tk.gl||"s"; drawGal(); }
       toast("부고장·청첩장 내용을 가져왔어요");
     } }catch(_){}

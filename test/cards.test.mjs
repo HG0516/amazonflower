@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 
 import {
   sanitizeCard, cardExpiry, renderOgHtml, isPreviewBot, editHash, createdText,
-  handleCardPost, handleCardGet, cleanupExpiredCards, cardImage,
+  handleCardPost, handleCardGet, cleanupExpiredCards, cardImage, cardTitle,
 } from "../lib/cards.mjs";
 import orderMeta from "../api/order-meta.js";
 
@@ -476,4 +476,12 @@ test("sanitizeCard: 청첩장 새 디자인 6개와 디자인마다 카톡 그�
   }
   assert.match(cardImage(sanitizeCard({ ...FUN, theme: "lotus" }).data), /card-f-lotus\.png$/);
   assert.deepEqual(sanitizeCard({ ...WED, ty: "t", ord: ["gal", "msg", "acc"] }).data.ord, ["gal", "msg"]);
+});
+
+test("종교: 불교는 별세(입적은 스님께만), 호칭 칸은 종교를 골랐을 때만 저장한다", () => {
+  assert.match(cardTitle({ k: "f", name: "김영수", rel: "불교" }), /별세$/);
+  assert.match(cardTitle({ k: "f", name: "김영수", rel: "천주교" }), /선종$/);
+  assert.equal(sanitizeCard({ ...FUN, rel: "천주교", hn: "베드로" }).data.hn, "베드로");
+  assert.equal(sanitizeCard({ ...FUN, rel: "", hn: "베드로" }).data.hn, undefined);
+  assert.equal(sanitizeCard({ ...FUN, font: "song" }).data.font, "song");
 });
