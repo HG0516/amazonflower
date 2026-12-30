@@ -4,12 +4,22 @@
 // 네이버 개발자센터 Callback URL: https://floweranbu.co.kr/api/naver-callback
 
 import crypto from "node:crypto";
+import { APP_NONCE, openTicket } from "../lib/naver-app.mjs";
 
 export const config = { runtime: "nodejs" };
 
 export default async function handler(req, res) {
   const CLIENT_ID = process.env.NAVER_CLIENT_ID;
   const base = process.env.PUBLIC_BASE_URL || "https://floweranbu.co.kr";
+  // 앱: 콜백에서 받은 표를 로그인 열쇠로 바꾼다(lib/naver-app.mjs). 열쇠는 주소에 싣지 않는다.
+  if (req.method === "POST") {
+    res.setHeader("Cache-Control", "no-store");
+    let b = req.body;
+    if (typeof b === "string") { try { b = JSON.parse(b); } catch (e) { b = null; } }
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const hash = secret && b ? openTicket({ secret, nonce: b.nonce, ticket: b.ticket }) : null;
+    return hash ? res.status(200).json({ ok: true, token_hash: hash }) : res.status(401).json({ error: "로그인 시간이 지났어요. 다시 눌러 주세요." });
+  }
   // 프런트가 '네이버 버튼을 보여줄지' 판단하려고 부르는 상태 확인(리다이렉트 없이 JSON만).
   let checkOnly = false;
   try { checkOnly = !!new URL(req.url, "http://localhost").searchParams.get("check"); } catch (e) {}
@@ -30,10 +40,15 @@ export default async function handler(req, res) {
   let ret = "";
   try { ret = new URL(req.url, "http://localhost").searchParams.get("return") || ""; } catch (e) {}
   if (!/^\/(?!\/)[A-Za-z0-9._~\-\/?=&%]{0,200}$/.test(ret) || /^\/api\//.test(ret)) ret = "";
+  // 앱에서 연 로그인이면 한 번 쓰는 값을 쿠키에 둔다. 웹 로그인이면 지난 값이 남지 않게 지운다.
+  let app = "";
+  try { app = new URL(req.url, "http://localhost").searchParams.get("app") || ""; } catch (e) {}
+  if (!APP_NONCE.test(app)) app = "";
   // CSRF 방지용 state 를 짧은 수명 쿠키에 저장(콜백에서 대조)
   res.setHeader("Set-Cookie", [
     `naver_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
     `naver_return=${encodeURIComponent(ret)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+    `naver_app=${app}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${app ? 600 : 0}`,
   ]);
   const url = "https://nid.naver.com/oauth2.0/authorize"
     + `?response_type=code&client_id=${encodeURIComponent(CLIENT_ID)}`

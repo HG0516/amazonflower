@@ -4,6 +4,8 @@
 // 필요한 env: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 // Supabase Authentication > URL Configuration 의 Redirect URLs 에 사이트 주소가 있어야 함.
 
+import { APP_RETURN, readAppCookie, sealTicket } from "../lib/naver-app.mjs";
+
 export const config = { runtime: "nodejs" };
 
 function page(res, status, title, sub) {
@@ -20,8 +22,11 @@ function page(res, status, title, sub) {
 
 // 실패는 자체 화면 대신 사이트로 #error=… 를 달아 돌려보낸다(10/18) — auth.js 가 이유를 보여 주고 사장님 텔레그램에 보고한다.
 // 예전엔 이 파일의 오류 화면만 떠서 네이버 실패는 아무도 몰랐다.
+const CLEAR = ["naver_state=; Path=/; Max-Age=0", "naver_return=; Path=/; Max-Age=0", "naver_app=; Path=/; Max-Age=0"];
 function fail(res, base, ret, code, desc) {
-  res.setHeader("Set-Cookie", ["naver_state=; Path=/; Max-Age=0", "naver_return=; Path=/; Max-Age=0"]);
+  res.setHeader("Set-Cookie", CLEAR);
+  // 앱에서 연 로그인은 앱으로 돌려보낸다(까닭은 정해진 코드만)
+  if (ret === APP_RETURN) { res.setHeader("Location", `${APP_RETURN}?error=${encodeURIComponent(code)}`); return res.status(302).end(); }
   res.setHeader("Location", `${base}${ret || "/"}#error=${encodeURIComponent(code)}&error_description=${encodeURIComponent(desc || "")}`);
   return res.status(302).end();
 }
@@ -50,6 +55,9 @@ export default async function handler(req, res) {
   let ret = "";
   try { const rm = cookie.match(/naver_return=([^;]*)/); ret = rm ? decodeURIComponent(rm[1]) : ""; } catch (e) { ret = ""; }
   if (!/^\/(?!\/)[A-Za-z0-9._~\-\/?=&%]{0,200}$/.test(ret) || /^\/api\//.test(ret)) ret = "";
+
+  const nonce = readAppCookie(cookie);
+  if (nonce) ret = APP_RETURN;
 
   // 네이버가 돌려준 오류(취소·검수 전 미등록 계정 등)
   if (nerr) return fail(res, base, ret, nerr === "access_denied" ? "access_denied" : "naver_" + nerr.slice(0, 40), ndesc.slice(0, 200));
@@ -87,14 +95,23 @@ export default async function handler(req, res) {
     // 4) 매직링크 생성 → action_link (Supabase verify 후 사이트로 세션과 함께 리다이렉트)
     const gl = await fetch(`${SUPABASE_URL}/auth/v1/admin/generate_link`, {
       method: "POST", headers: sbAdmin,
-      body: JSON.stringify({ type: "magiclink", email: email, options: { redirect_to: base + ret } }),
+      body: JSON.stringify({ type: "magiclink", email: email, options: { redirect_to: nonce ? base : base + ret } }),
     });
     const glj = await gl.json().catch(() => ({}));
     const actionLink = glj.action_link || (glj.properties && glj.properties.action_link);
     if (!actionLink) return fail(res, base, ret, "naver_session", String(glj.msg || glj.error_description || glj.error || gl.status).slice(0, 150));
 
+    if (nonce) {
+      const hash = glj.hashed_token || (glj.properties && glj.properties.hashed_token);
+      if (!hash) return fail(res, base, ret, "naver_session");
+      res.setHeader("Set-Cookie", CLEAR);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Location", `${APP_RETURN}?ticket=${sealTicket({ secret: SERVICE_KEY, nonce, hash })}`);
+      return res.status(302).end();
+    }
+
     // 5) action_link 로 리다이렉트 → 브라우저가 Supabase verify 거쳐 사이트로(#access_token) → auth.js 가 세션 처리
-    res.setHeader("Set-Cookie", ["naver_state=; Path=/; Max-Age=0", "naver_return=; Path=/; Max-Age=0"]);
+    res.setHeader("Set-Cookie", CLEAR);
     res.setHeader("Location", actionLink);
     return res.status(302).end();
   } catch (e) {
