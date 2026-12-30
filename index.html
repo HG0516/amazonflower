@@ -44,6 +44,7 @@
 <script src="/regions.js" defer></script>
 <script src="/photo-meta.js" defer></script><!-- 관리자 사진 위치 맞추기 값 입히기 -->
 <script src="/products.js"></script>
+<script src="/app-draft.js"></script><!-- 앱에서 적은 주문서 이어받기(#draft=) -->
 <script src="/home-search.js"></script><!-- 홈 시작 칸 검색 규칙(링크·꽃·가격). 본문 스크립트가 참조 --><!-- 상품 단일 소스(window.PRODUCTS 등). 본문 스크립트가 참조하므로 defer 없이 먼저 로드 -->
 
 <!-- LCP 최적화: 히어로 대표사진 우선 로드 -->
@@ -5107,6 +5108,8 @@ function afApplyPendingRestore(){
   const s=afPendingRestore; if(!s) return;
   afPendingRestore=null;
   try{
+    // 앱 주문서의 축하화환: 결혼인지 먼저 정해야 리본 묶음이 맞게 바뀐다(값을 얹기 전에).
+    if(s.fromApp && /^WG-/.test(s.productCode)) selOccasion(s.type==="wedding"?"wedding":"etc");
     // 받는 곳 — afField 가 만든 칸들(af_<key>)
     ["recipientName","venue","venueDetail","address","date","time","groomName","brideName","chiefMourner"]
       .forEach(k=>{ const v=s[k]; if(v==null||v==="") return; order[k]=v; const el=document.getElementById("af_"+k); if(el) el.value=v; });
@@ -5139,10 +5142,30 @@ function afApplyPendingRestore(){
     if(typeof updateBuyBar==="function") try{ updateBuyBar(); }catch(_){}
     // 안내문부터 보이게 — 안내문이 받는 곳 카드 바로 위라 한 화면에 '왜 실패했는지 + 어디부터 확인할지'가 같이 들어온다
     setTimeout(()=>{
-      const t=document.getElementById("payFailNote")||document.getElementById("confirmCard");
+      const t=document.getElementById("payFailNote")||document.getElementById("appDraftNote")||document.getElementById("confirmCard");
       t?.scrollIntoView({behavior:"smooth",block:"start"});
     },250);
   }catch(e){ console.error("restore fail",e); }  // 복원 실패가 주문을 막으면 안 된다
+}
+
+/** 앱에서 넘어온 주문서(12/30). 결제 실패 복원과 같은 길(afPendingRestore)을 탄다. 결제·금액 코드는 그대로. */
+function handleAppDraft(){
+  if(!location.hash || !window.afAppDraft) return;
+  const d=window.afAppDraft.read(location.hash);
+  if(!/draft=/.test(location.hash)) return;
+  // 이름·전화·주소가 주소창과 방문 기록에 남지 않게 바로 지운다.
+  try{ history.replaceState({},"",location.pathname+location.search); }catch(_){}
+  if(!d || afPendingRestore || !(window.PRODUCTS||[]).some(x=>x.pc===d.productCode)) return;
+  if(new URLSearchParams(location.search).get("pc")!==d.productCode) return;
+  afPendingRestore=d;
+  document.addEventListener("DOMContentLoaded",function(){
+    const anchor=document.getElementById("confirmCard"); if(!anchor||!anchor.parentNode) return;
+    const n=document.createElement("div");
+    n.id="appDraftNote"; n.className="card";
+    n.style.cssText="border:1px solid var(--accent);background:var(--accent-soft);margin-bottom:12px;font-weight:700;color:var(--accent-deep);";
+    n.textContent="앱에서 적은 내용을 채웠어요. 맞는지 보고 결제해 주세요.";
+    anchor.parentNode.insertBefore(n,anchor);
+  });
 }
 
 function handleProductParam(){
@@ -5311,6 +5334,7 @@ afBootCart();              // /?cart=1 → 첫 상품 딥링크로 바꾸고 나
 afGiftResumeBoot();        // 선물 주문 중 로그인하고 돌아온 경우 적던 주문을 다시 연다
 handleRedirect();
 afRenderHomeGrid();
+handleAppDraft();          // 앱에서 적은 주문서(#draft=)를 되살릴 값으로 잡아 둔다
 handleProductParam();
 handleWorderParam();
 afApplyPendingRestore();   // 상품·카드 골격이 세워진 뒤에 저장해 둔 값을 얹는다

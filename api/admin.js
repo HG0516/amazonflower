@@ -40,6 +40,8 @@ import {
   tgCall, webhookSecret, webhookUrl,
 } from "../lib/sent-photos.mjs";
 
+import { addInbox, closeInbox, handleAdminApp } from "../lib/admin-app.mjs";
+
 export const config = { runtime: "nodejs" };
 
 // ── 변경 알림 ──
@@ -217,10 +219,17 @@ export default async function handler(req, res) {
   // 잘못 맞았을 때를 위해 회신에 되돌리기 버튼을 단다. 같은 비밀값, 주문 상태 new→ordered 한 가지만.
   // delivered(11/30): 배송 사진까지 카톡에서 확인된 주문을 배송완료로. 손님에게 문자는 안 나간다. 되돌리기 버튼 같이.
   // confirm(11/30): 짝이 추측일 때는 바꾸지 않고, 카톡 배송 사진과 사이트 주문을 나란히 보여 주며 묻는다. 버튼을 눌러야 배송완료.
-  if (body.resource === "kakao" && ["alert", "ordered", "delivered", "confirm", "sources"].includes(body.action)) {
+  if (body.resource === "kakao" && ["alert", "ordered", "delivered", "confirm", "sources", "inbox"].includes(body.action)) {
     const KSECRET = process.env.KAKAO_ALERT_SECRET || "";
     if (!KSECRET || !safeEqual(String(req.headers.authorization || ""), `Bearer ${KSECRET}`)) {
       return res.status(401).json({ error: "unauthorized" });
+    }
+    // 확인함(12/30): 카톡으로 받은 주문·매장 판매 글을 관리자 앱에 쌓는다. 주문으로 저장하는 건 사람이 누를 때만.
+    if (body.action === "inbox") {
+      const SU = process.env.SUPABASE_URL, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!SU || !SK) return res.status(503).json({ ok: false, reason: "db" });
+      const out = await addInbox({ item: body.item, supabaseUrl: SU, headers: { apikey: SK, Authorization: `Bearer ${SK}` }, fetchImpl: compatFetch });
+      return res.status(out.reason === "store" ? 502 : 200).json(out);
     }
     // 유입 경로 숫자만(11/30 형구 "AI 노출 뭐가 효과 있었나"). 이름·전화·주소·주문번호는 내보내지 않는다. 최근 120일, 취소 뺌.
     if (body.action === "sources") {
@@ -338,6 +347,13 @@ export default async function handler(req, res) {
     supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY, auth: auditActor, action, resource, targetId, detail,
     outcome: "success", requestId: auditId,
   });
+
+  // ─────────────────────── 관리자 앱 (12/30, lib/admin-app.mjs) ───────────────────────
+  // 할 일·매출 비교·회원 현황·카톡 확인함·알림 설정. 위에서 owner 확인을 마친 뒤에만 온다.
+  if (body.resource === "app") {
+    const [code, out] = await handleAdminApp({ body, userId: auth.userId, supabaseUrl: SUPABASE_URL, headers: sb, fetchImpl: compatFetch });
+    return res.status(code).json(out);
+  }
 
   // ─────────────────────── 설정 점검 (10/7) ───────────────────────
   // 키·스위치가 Vercel 에 들어갔는지 '있다/없다'만(값은 안 보냄) + 사장님 번호로 시험 문자 한 통.
@@ -753,6 +769,8 @@ export default async function handler(req, res) {
       } else eventDate = "";
       const rnd = crypto.randomBytes(3).toString("hex").toUpperCase();
       const ymd = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
+      // 들어온 곳(12/30): 카톡·전화·매장. 매출을 나눠 보려고 이미 있는 칸에 남긴다. 안 고르면 예전처럼 전화.
+      const channel = ["phone", "kakao", "visit"].includes(body.channel) ? body.channel : "phone";
       const oid = `AFB${ymd}-${rnd}`; // AFB = bank(무통장). AF(정가)·AFC(맞춤링크)와 구분
       const paidNow = body.paid !== false;
       const row = {
@@ -766,7 +784,7 @@ export default async function handler(req, res) {
         note: [paidNow ? "무통장 입금 확인됨" : "⚠️ 입금 대기", clean(body.note, 300)].filter(Boolean).join(" · "),
         payment_method: "MANUAL_BANK", payment_status: paidNow ? "DONE" : "WAITING",
         approved_at: paidNow ? new Date().toISOString() : null,
-        referral_source: "phone",
+        referral_source: channel,
         ...(clean(body.corpName, 60) ? { corp_name: clean(body.corpName, 60), corp_regno: String(body.corpRegNo || "").replace(/\D/g, "").slice(0, 10) || null, corp_email: clean(body.corpEmail, 120) || null } : {}),
       };
       const postRow = (b) => fetch(`${SUPABASE_URL}/rest/v1/orders`, {
@@ -784,12 +802,13 @@ export default async function handler(req, res) {
         if (!r.ok) { console.error("manual order fail", r.status); return res.status(502).json({ error: "주문을 저장하지 못했어요. 잠시 후 다시 시도해주세요." }); }
       }
       await notifyChange(
-        `📞 전화·무통장 주문 등록 — ${productLabel} ${won(amount)}${paidNow ? "" : " (입금 대기)"}`
+        `📞 ${{ phone: "전화", kakao: "카톡", visit: "매장" }[channel]} 주문 등록 — ${productLabel} ${won(amount)}${paidNow ? "" : " (입금 대기)"}`
         + `\n받는 곳 ${venue}${row.recipient_name ? ` · ${row.recipient_name}` : ""}${eventDate ? `\n행사 ${eventDate}${row.event_time ? " " + row.event_time : ""}` : ""}`
         + `\n보내는 분 ${senderName}${senderPhone ? " " + senderPhone : ""}${row.ribbon ? `\n🎀 ${row.ribbon}` : ""}`
         + `\n${oid}`
       );
-      await audit("manual", "order", oid, `amount=${amount} paid=${paidNow}`);
+      await audit("manual", "order", oid, `amount=${amount} paid=${paidNow} channel=${channel}`);
+      if (body.inboxId) await closeInbox({ id: body.inboxId, result: oid, supabaseUrl: SUPABASE_URL, headers: sb, fetchImpl: compatFetch }).catch(() => false);
       // 손님에게 그대로 보낼 수 있는 안내문. 전화 주문은 접수 문자가 나가는 경로가 없어
       // 손님 입장에선 '주문이 됐는지' 확인할 방법이 없었다. 관리자가 복사해 보내면 된다.
       const customerNote = [

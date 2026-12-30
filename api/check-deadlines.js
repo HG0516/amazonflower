@@ -28,6 +28,7 @@ import { pointsMode, reconcilePoints } from "../lib/points.mjs";
 import { dailyNumbersSection, weeklyNumbersSection } from "../lib/daily-numbers.mjs";
 import { compatFetch } from "../lib/schema-compat.mjs";
 import { runSignupAlert } from "../lib/signup-alert.mjs";
+import { runAdminPush } from "../lib/admin-app.mjs";
 
 // 운영 DB에 아직 없는 orders 칸 때문에 조회가 깨지지 않게(lib/schema-compat.mjs).
 // 이 파일 안의 fetch 는 전부 이걸 거친다. orders 가 아닌 요청은 그대로 통과.
@@ -855,6 +856,11 @@ export default async function handler(req, res) {
   catch (e) { console.error("signup alert:", e && e.message); signups = { error: "signup_alert_failed" }; }
 
   if (signups?.ok === false || signups?.saved === false) console.warn("signup alert failed", signups.reason || "save");
+  // 관리자 앱 알림(12/30): 켠 폰이 없으면 아무것도 안 한다. 실패해도 마감 경고는 계속.
+  try {
+    const push = await runAdminPush({ supabaseUrl: SUPABASE_URL, headers: sbHeaders, fetchImpl: fetch, signups: signups?.count || 0 });
+    if (push.ok === false) console.warn("admin push failed", push.reason || "save");
+  } catch (e) { console.error("admin push:", e && e.message); }
   // 무료 부고장·청첩장: 기간 지난 카드의 내용·조문 글 지우기(개인정보). 실패해도 마감 경고는 계속.
   let cards = null;
   try { cards = await cleanupExpiredCards(); }
