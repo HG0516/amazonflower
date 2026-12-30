@@ -62,6 +62,9 @@
   .o-actions button,.o-actions a{flex:1;min-width:92px;text-align:center;text-decoration:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);}
   .o-actions .on{background:var(--accent);color:#fff;border-color:var(--accent);}
   .o-actions .photo{background:#1f1d18;color:#fff;border-color:#1f1d18;}
+  .cx{display:flex;gap:7px;margin-top:12px;}
+  .cx select,.cx button{flex:1;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;}
+  .cx button{cursor:pointer;}
   .o-meta{font-size:11px;color:var(--ink-faint);margin-top:9px;}
   .o-photo{margin-top:8px;}
   .o-photo img{max-width:120px;border-radius:8px;}
@@ -94,6 +97,7 @@
 <script src="/supabase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/admin-auth.js"></script>
+<script src="/corp-excel.js?v=20261230a"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -397,6 +401,7 @@ function corpHtml(){
   const days=d=>d?Math.floor((nowMs()-new Date(d).getTime())/86400000):null;
   return `<div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;">
       <div style="font-size:13px;color:var(--ink-soft);">거래처 <b style="color:var(--ink);">${list.length}곳</b> · 법인 주문 <b style="color:var(--ink);">${os.length}건</b> · 합계 <b style="color:var(--accent-deep,#1f4733);">${won(list.reduce((s,c)=>s+c.sum,0))}</b></div>
+      ${afAdmin.role==="owner"?`<div class="cx"><select aria-label="엑셀로 받을 달" onchange="cxMonth=this.value;render()">${cxMonths().map(m=>`<option value="${m}" ${m===cxMonth?"selected":""}>${+m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join("")}</select><button onclick="cxInvoices(this)">계산서 목록 엑셀</button></div>`:''}
     </div>`
     + list.map(c=>{
       const d=days(c.last);
@@ -414,10 +419,61 @@ function corpHtml(){
         <div class="o-actions">
           <button onclick="copyCorpLink('${esc(c.regno||"")}',this)">🔗 전용 주문 링크</button>
           <button onclick="copyAcctLink('${esc(c.regno||"")}',this)">📋 계정·주문내역 링크</button>
+          ${afAdmin.role==="owner"?`<button class="on" style="flex-basis:100%;" onclick="cxStatement('${esc(c.regno||"")}',this)">${+cxMonth.slice(5)}월 거래명세서</button>`:''}
         </div>
       </div>`;
     }).join("");
 }
+// ── 엑셀(12/30): 거래처별 거래명세서, 한 달 치 계산서 발행 목록. 만드는 규칙은 corp-excel.js ──
+function cxMonths(){
+  const t=new Date(nowMs()+9*3600000), out=[];
+  for(let i=0;i<12;i++) out.push(new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()-i,1)).toISOString().slice(0,7));
+  return out;
+}
+let cxMonth = cxMonths()[0];
+let cxLib = null;
+function cxLoad(){
+  if(window.ExcelJS) return Promise.resolve();
+  return cxLib = cxLib || new Promise((ok,no)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+    s.integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"; s.crossOrigin="anonymous";
+    s.onload=ok; s.onerror=()=>{ cxLib=null; no(new Error("엑셀 도구를 불러오지 못했어요.")); };
+    document.head.appendChild(s);
+  });
+}
+async function cxSave(wb,name){
+  const u=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  const a=document.createElement("a"); a.href=u; a.download=AF_CORP_EXCEL.fileName(name)+".xlsx"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+async function cxRun(btn,make){
+  const old=btn.textContent; btn.textContent="만드는 중…"; btn.disabled=true;
+  try{
+    const data=await api({ resource:"corp", action:"month", month:cxMonth });
+    if(data){ await cxLoad(); toast(await make(data.orders||[])); }
+  }catch(e){ toast(e.message||"엑셀을 만들지 못했어요.","err"); }
+  btn.textContent=old; btn.disabled=false;
+}
+function cxStatement(regno,btn){
+  const X=AF_CORP_EXCEL, m=cxMonth;
+  return cxRun(btn, async orders=>{
+    const c=X.groupCorps(X.monthOrders(orders,m)).find(g=>g.regno===regno.replace(/\D/g,""));
+    if(!c) return `${+m.slice(5)}월 주문이 없는 거래처예요.`;
+    const wb=new ExcelJS.Workbook(); X.addStatement(wb,c,m); await cxSave(wb,`거래명세서_${c.name}_${m}`);
+    return `거래명세서 ${c.orders.length}건을 받았어요`;
+  });
+}
+function cxInvoices(btn){
+  const X=AF_CORP_EXCEL, m=cxMonth;
+  return cxRun(btn, async orders=>{
+    const p=X.invoicePlan(orders,m);
+    if(!p.corps.length && !p.skip.length) return `${+m.slice(5)}월 법인 주문이 없어요.`;
+    const wb=new ExcelJS.Workbook(); X.addInvoices(wb,p); await cxSave(wb,`계산서발행목록_${m}`);
+    return `계산서 ${p.corps.length}곳, 따로 볼 주문 ${p.skip.length}건`;
+  });
+}
+
 // 거래처 전용 링크 — 총무팀이 열면 상호·사업자번호·이메일이 채워진 채로 시작한다(입력 5칸 → 0칸).
 async function copyCorpLink(regno, btn){
   if(!regno){ toast("사업자번호가 없는 거래처예요.","err"); return; }
