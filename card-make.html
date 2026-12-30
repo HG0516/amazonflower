@@ -139,6 +139,13 @@
   .ma[data-art="gukhwa"], .ma[data-art="lily"] { width: 38px; } .ma[data-art="lotus"] { width: 54px; }
   .th .nm { font-size: 13px; font-weight: 700; padding: 8px; display: flex; justify-content: space-between; align-items: center; }
   .th .nm span { font-weight: 400; font-size: 11.5px; color: var(--faint); }
+  /* 부고는 급하니 꼭 필요한 칸만 먼저. 나머지는 누르거나 링크를 만든 뒤에 펼친다 */
+  .more-open { display: none; width: 100%; padding: 15px 16px; margin-bottom: 12px; border: 1.5px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .more-open b { display: block; font-size: 15px; } .more-open small { display: block; margin-top: 3px; font-size: 13px; color: var(--soft); }
+  body.quick .opt { display: none; } body.quick .more-open { display: block; }
+  /* 청첩장 디자인은 두 줄로 옆으로 넘겨 고른다(아래 칸이 멀어지지 않게) */
+  @media (max-width: 899px) { #thW { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 136px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px; scroll-padding: 16px; scroll-snap-type: x proximity; } #thW .th { scroll-snap-align: start; } }
+  @media (min-width: 900px) { #thW { grid-template-columns: repeat(3, 1fr); } }
   .fonts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .fonts button { min-width: 0; padding: 12px 6px 9px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
   .fonts button.on { border-color: var(--green); background: #e9f1ec; }
@@ -269,7 +276,7 @@
         <h2><b>2</b>상주 · 유족</h2>
         <p class="hint">첫 줄이 대표 상주예요. 화환 리본·주문서에 이 분 이름이 들어가요.</p>
         <div id="mList"></div>
-        <button type="button" class="add" onclick="addM();preview()">＋ 유족 추가 (배우자 · 사위 · 며느리 · 손주 …)</button>
+        <button type="button" class="add" onclick="addM();preview()">＋ 유족 추가</button>
       </section>
 
       <section class="sec" id="secFV">
@@ -290,8 +297,8 @@
         <div class="search"><input id="f_burial" placeholder="예) 시흥 추모공원, 함백산" autocomplete="off"><div class="sugg" id="sgBurial"></div></div>
       </section>
 
-      <section class="sec">
-        <h2><b>4</b>꾸미기</h2>
+      <section class="sec opt">
+        <h2><b>4</b>디자인 · 인사말</h2>
         <div class="themes" id="thF">
           <button type="button" class="th on" data-t="mono"><div class="mini" style="background:#2b2b2b;color:#f3f1ec;"><div style="font-size:10px;letter-spacing:4px;opacity:.75">訃 告</div><div class="mn" style="font-size:17px;font-weight:800;margin-top:4px;">故 김영수</div></div><div class="nm">단정한 흑백 <span>가장 무난</span></div></button>
           <button type="button" class="th" data-t="gukhwa"><div class="mini" style="background:#f4f1ea;color:#2c2a25;"><div class="ma" data-art="gukhwa"></div><div class="mn" style="font-size:15px;font-weight:800;margin-top:6px;">故 김영수 님</div></div><div class="nm">국화 은은 <span>따뜻하게</span></div></button>
@@ -310,6 +317,23 @@
 
     <!-- ── 청첩장 ── -->
     <div id="fW" class="hide">
+      <section class="sec">
+        <h2><b>1</b>디자인</h2>
+        <div class="themes" id="thW">
+          <button type="button" class="th on" data-t="classic"><div class="mini" style="background:linear-gradient(135deg,#d9c8b4,#b9a58e);color:#fff;"><div class="mn" style="font-size:16px;letter-spacing:2px;">민준 · 서연</div><div style="font-size:10px;margin-top:4px;letter-spacing:2px;">WEDDING</div></div><div class="nm">클래식 <span>사진 크게</span></div></button>
+          <button type="button" class="th" data-t="flower"><div class="mini" style="background:#fbf6f4;color:#4a3a3a;"><div class="mn" style="font-size:16px;">민준 <span style="color:#c98f88">&amp;</span> 서연</div><div class="ma" data-art="flower"></div></div><div class="nm">플라워 <span>꽃집이 만든 티</span></div></button>
+          <button type="button" class="th" data-t="white"><div class="mini" style="background:#fff;color:#222;"><div style="font:600 8px sans-serif;letter-spacing:2px;color:#999;">WEDDING INVITATION</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div><div style="width:40px;border-top:1px solid #ddd;margin-top:6px;"></div></div><div class="nm">미니멀 <span>깔끔한 흰색</span></div></button>
+          <button type="button" class="th" data-t="hanji"><div class="mini" style="background:#f3ead8;color:#3b2a1e;"><div style="width:28px;height:28px;border-radius:50%;background:#a8322a;color:#f7e9c9;font-size:16px;line-height:28px;">囍</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div></div><div class="nm">전통 <span>한지·囍</span></div></button>
+          <button type="button" class="th" data-t="night"><div class="mini" style="background:#141414;color:#f3e6c8;"><div style="border:1px solid #b89a63;padding:8px 14px;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#b89a63;">THE WEDDING OF</div><div class="mn" style="font-size:14px;margin-top:4px;">민준 <span style="color:#b89a63">&amp;</span> 서연</div></div></div><div class="nm">블랙 골드 <span>고급스럽게</span></div></button>
+          <button type="button" class="th" data-t="pastel"><div class="mini" style="background:radial-gradient(circle at 15% 25%,#f6dbe8 0 22%,transparent 23%),radial-gradient(circle at 88% 15%,#dfe6fb 0 26%,transparent 27%),#fbf8ff;color:#4b4560;"><div class="ma" data-art="pastel"></div><div class="mn" style="font-size:15px;margin-top:6px;">민준 <span style="color:#e59ab8">♥</span> 서연</div></div><div class="nm">파스텔 <span>부드럽게</span></div></button>
+          <button type="button" class="th" data-t="garden"><div class="mini" style="background:#f4f7f1;color:#2f3b2c;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#6f8a64;">OUR WEDDING DAY</div><div class="mn" style="font-size:15px;margin-top:4px;">민준 <span style="color:#6f8a64">&amp;</span> 서연</div><div class="ma" data-art="garden"></div></div><div class="nm">가든 <span>야외·초록</span></div></button>
+          <button type="button" class="th" data-t="water"><div class="mini" style="background:radial-gradient(ellipse at 15% 20%,rgba(244,190,196,.7) 0 20%,transparent 40%),radial-gradient(ellipse at 85% 80%,rgba(252,213,180,.7) 0 18%,transparent 38%),#fffaf7;color:#4d3b3b;"><div class="mn" style="font-size:16px;">민준 <span style="color:#e48f9b">♡</span> 서연</div><div class="ma" data-art="water"></div></div><div class="nm">봄꽃 수채화 <span>화사하게</span></div></button>
+          <button type="button" class="th" data-t="letter"><div class="mini" style="background:#fbf7ef;color:#3c3226;"><div style="font-family:'Nanum Pen Script',cursive;font-size:14px;color:#9a7b5a;">To. 소중한 분께</div><div class="mn" style="font-family:'Nanum Pen Script',cursive;font-size:22px;">민준 · 서연</div></div><div class="nm">편지지 <span>손글씨</span></div></button>
+          <button type="button" class="th" data-t="poster"><div class="mini" style="background:linear-gradient(180deg,#3b3a40,#15151a);color:#fff;align-items:flex-start;padding:0 12px;justify-content:flex-end;padding-bottom:10px;"><div style="font:700 7px sans-serif;letter-spacing:3px;color:#d9c08f;">THE WEDDING</div><div class="mn" style="font:800 17px 'Noto Sans KR',sans-serif;line-height:1.05;">민준<br>서연</div></div><div class="nm">영화 포스터 <span>사진 가득</span></div></button>
+          <button type="button" class="th" data-t="hanbok"><div class="mini" style="background:#fbf7f0;color:#2e2a26;"><div style="width:70px;height:5px;background:linear-gradient(90deg,#2c4a7c 50%,#b23a3a 50%);margin-bottom:8px;"></div><div class="mn" style="font-size:15px;"><span style="color:#2c4a7c">민준</span> · <span style="color:#b23a3a">서연</span></div></div><div class="nm">청홍 한복 <span>전통 혼례</span></div></button>
+          <button type="button" class="th" data-t="type"><div class="mini" style="background:#fff;color:#111;align-items:flex-start;padding:0 14px;"><div style="font:800 28px 'Noto Sans KR',sans-serif;letter-spacing:-1px;line-height:1;">10.24</div><div style="font:700 12px 'Noto Sans KR',sans-serif;margin-top:4px;">민준 / 서연</div></div><div class="nm">글자만 <span>사진 없어도</span></div></button>
+        </div>
+      </section>
       <section class="sec">
         <h2><b>1</b>신랑 · 신부</h2>
         <div class="two">
@@ -334,21 +358,7 @@
         <label>주차 · 교통 안내 <small>(선택)</small></label><input id="w_park" placeholder="예) 주차 2시간 무료 · 청담역 9번 출구 도보 5분">
       </section>
       <section class="sec">
-        <h2><b>3</b>꾸미기</h2>
-        <div class="themes" id="thW">
-          <button type="button" class="th on" data-t="classic"><div class="mini" style="background:linear-gradient(135deg,#d9c8b4,#b9a58e);color:#fff;"><div class="mn" style="font-size:16px;letter-spacing:2px;">민준 · 서연</div><div style="font-size:10px;margin-top:4px;letter-spacing:2px;">WEDDING</div></div><div class="nm">클래식 <span>사진 크게</span></div></button>
-          <button type="button" class="th" data-t="flower"><div class="mini" style="background:#fbf6f4;color:#4a3a3a;"><div class="mn" style="font-size:16px;">민준 <span style="color:#c98f88">&amp;</span> 서연</div><div class="ma" data-art="flower"></div></div><div class="nm">플라워 <span>꽃집이 만든 티</span></div></button>
-          <button type="button" class="th" data-t="white"><div class="mini" style="background:#fff;color:#222;"><div style="font:600 8px sans-serif;letter-spacing:2px;color:#999;">WEDDING INVITATION</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div><div style="width:40px;border-top:1px solid #ddd;margin-top:6px;"></div></div><div class="nm">미니멀 <span>깔끔한 흰색</span></div></button>
-          <button type="button" class="th" data-t="hanji"><div class="mini" style="background:#f3ead8;color:#3b2a1e;"><div style="width:28px;height:28px;border-radius:50%;background:#a8322a;color:#f7e9c9;font-size:16px;line-height:28px;">囍</div><div class="mn" style="font-size:15px;margin-top:6px;">민준 · 서연</div></div><div class="nm">전통 <span>한지·囍</span></div></button>
-          <button type="button" class="th" data-t="night"><div class="mini" style="background:#141414;color:#f3e6c8;"><div style="border:1px solid #b89a63;padding:8px 14px;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#b89a63;">THE WEDDING OF</div><div class="mn" style="font-size:14px;margin-top:4px;">민준 <span style="color:#b89a63">&amp;</span> 서연</div></div></div><div class="nm">블랙 골드 <span>고급스럽게</span></div></button>
-          <button type="button" class="th" data-t="pastel"><div class="mini" style="background:radial-gradient(circle at 15% 25%,#f6dbe8 0 22%,transparent 23%),radial-gradient(circle at 88% 15%,#dfe6fb 0 26%,transparent 27%),#fbf8ff;color:#4b4560;"><div class="ma" data-art="pastel"></div><div class="mn" style="font-size:15px;margin-top:6px;">민준 <span style="color:#e59ab8">♥</span> 서연</div></div><div class="nm">파스텔 <span>부드럽게</span></div></button>
-          <button type="button" class="th" data-t="garden"><div class="mini" style="background:#f4f7f1;color:#2f3b2c;"><div style="font:600 7px sans-serif;letter-spacing:2px;color:#6f8a64;">OUR WEDDING DAY</div><div class="mn" style="font-size:15px;margin-top:4px;">민준 <span style="color:#6f8a64">&amp;</span> 서연</div><div class="ma" data-art="garden"></div></div><div class="nm">가든 <span>야외·초록</span></div></button>
-          <button type="button" class="th" data-t="water"><div class="mini" style="background:radial-gradient(ellipse at 15% 20%,rgba(244,190,196,.7) 0 20%,transparent 40%),radial-gradient(ellipse at 85% 80%,rgba(252,213,180,.7) 0 18%,transparent 38%),#fffaf7;color:#4d3b3b;"><div class="mn" style="font-size:16px;">민준 <span style="color:#e48f9b">♡</span> 서연</div><div class="ma" data-art="water"></div></div><div class="nm">봄꽃 수채화 <span>화사하게</span></div></button>
-          <button type="button" class="th" data-t="letter"><div class="mini" style="background:#fbf7ef;color:#3c3226;"><div style="font-family:'Nanum Pen Script',cursive;font-size:14px;color:#9a7b5a;">To. 소중한 분께</div><div class="mn" style="font-family:'Nanum Pen Script',cursive;font-size:22px;">민준 · 서연</div></div><div class="nm">편지지 <span>손글씨</span></div></button>
-          <button type="button" class="th" data-t="poster"><div class="mini" style="background:linear-gradient(180deg,#3b3a40,#15151a);color:#fff;align-items:flex-start;padding:0 12px;justify-content:flex-end;padding-bottom:10px;"><div style="font:700 7px sans-serif;letter-spacing:3px;color:#d9c08f;">THE WEDDING</div><div class="mn" style="font:800 17px 'Noto Sans KR',sans-serif;line-height:1.05;">민준<br>서연</div></div><div class="nm">영화 포스터 <span>사진 가득</span></div></button>
-          <button type="button" class="th" data-t="hanbok"><div class="mini" style="background:#fbf7f0;color:#2e2a26;"><div style="width:70px;height:5px;background:linear-gradient(90deg,#2c4a7c 50%,#b23a3a 50%);margin-bottom:8px;"></div><div class="mn" style="font-size:15px;"><span style="color:#2c4a7c">민준</span> · <span style="color:#b23a3a">서연</span></div></div><div class="nm">청홍 한복 <span>전통 혼례</span></div></button>
-          <button type="button" class="th" data-t="type"><div class="mini" style="background:#fff;color:#111;align-items:flex-start;padding:0 14px;"><div style="font:800 28px 'Noto Sans KR',sans-serif;letter-spacing:-1px;line-height:1;">10.24</div><div style="font:700 12px 'Noto Sans KR',sans-serif;margin-top:4px;">민준 / 서연</div></div><div class="nm">글자만 <span>사진 없어도</span></div></button>
-        </div>
+        <h2><b>4</b>사진 · 인사말</h2>
         <label>대표 사진 <small>(선택 — 휴대폰 사진을 바로 올려요)</small></label>
         <div class="two" style="align-items:center;">
           <div><button type="button" class="addr-btn" style="margin-top:0;width:100%" id="wPhotoBtn" onclick="document.getElementById('wPhotoFile').click()">사진 올리기</button><input type="file" id="wPhotoFile" accept="image/*" class="hide"></div>
@@ -372,12 +382,12 @@
       </section>
     </div>
 
-    <section class="sec" id="secFont">
+    <section class="sec opt" id="secFont">
       <h2>글꼴</h2>
       <div class="fonts" id="fontPills"><button type="button" class="on" data-v=""><span class="fs" style="font-family:inherit"></span><small>디자인대로</small></button><button type="button" data-v="myeong"><span class="fs" style="font-family:'Nanum Myeongjo',serif"></span><small>명조</small></button><button type="button" data-v="serif"><span class="fs" style="font-family:'Noto Serif KR',serif"></span><small>본명조</small></button><button type="button" data-v="batang"><span class="fs" style="font-family:'Gowun Batang',serif"></span><small>바탕</small></button><button type="button" data-v="song"><span class="fs" style="font-family:'Song Myung',serif"></span><small>송명</small></button><button type="button" data-v="gothic"><span class="fs" style="font-family:'Noto Sans KR',sans-serif"></span><small>고딕</small></button><button type="button" data-v="dodum"><span class="fs" style="font-family:'Gowun Dodum',sans-serif"></span><small>고운돋움</small></button><button type="button" data-v="pen"><span class="fs" style="font-family:'Nanum Pen Script',cursive"></span><small>손글씨</small></button><button type="button" data-v="brush"><span class="fs" style="font-family:'Nanum Brush Script',cursive"></span><small>붓글씨</small></button><button type="button" data-v="gaegu"><span class="fs" style="font-family:'Gaegu',cursive"></span><small>동글 손글씨</small></button></div>
     </section>
 
-    <section class="sec" id="secDeco">
+    <section class="sec opt" id="secDeco">
       <details id="decoBox"><summary class="deco-sum">더 꾸미기 <small>강조색 · 칸 순서 · 큰 글씨 (선택)</small></summary>
         <label>강조색 <small>(버튼·계좌·이름 사이 표시)</small></label>
         <div class="swatches" id="acSw"><button type="button" class="on" data-v="" title="디자인대로">기본</button></div>
@@ -388,7 +398,7 @@
       </details>
     </section>
 
-    <section class="sec" id="secAcc">
+    <section class="sec opt" id="secAcc">
       <h2><b id="nAcc">5</b>마음 전하실 곳 <small style="font-weight:400;color:var(--faint);font-size:12.5px;">(선택)</small></h2>
       <p class="hint">계좌는 받는 화면에서 접혀 있다가 눌러야 보여요.</p>
       <div id="aList"></div>
@@ -397,7 +407,7 @@
       <p class="hint">'국민 123-456-789 홍길동'처럼 통째로 붙여넣으면 은행·계좌·이름이 나눠 들어가요.</p>
     </section>
 
-    <section class="sec" id="shPv">
+    <section class="sec opt" id="shPv">
       <h2>카톡 미리보기 <small style="font-weight:400;color:var(--faint);font-size:12.5px;">보내면 이렇게 떠요</small></h2>
       <div class="kchat sh-chat"><div class="card"><div class="thumb"><img id="shImg" alt=""></div><div class="tt" id="shTt"></div><div class="dd" id="shDd"></div><div class="bt"><span>자세히 보기</span><span>길찾기</span></div></div></div>
       <div id="shOpts" class="hide">
@@ -417,6 +427,8 @@
       <div class="switch hide" id="rsvpSw" style="margin-top:16px;"><div class="tx">참석 여부 받기<small>하객이 참석해요·못 가요를 남겨요. 못 간다는 분께는 '꽃으로 마음 전하기'를 보여 드려요.</small></div>
         <label class="tg-sw" style="margin:0"><input type="checkbox" id="rsvpOn" checked><span></span></label></div>
     </section>
+
+    <button type="button" class="more-open" id="moreOpen" onclick="openMore()"><b>디자인 · 인사말 · 계좌 넣기</b><small>링크를 만든 뒤에 더해도 돼요</small></button>
 
     <div class="bar"><button type="button" class="pvb" onclick="openPreview()">미리 보기</button><button type="button" class="mk" id="mkBtn" onclick="make()">링크 만들기</button></div>
     <p class="note" style="text-align:center;margin:18px 0 0;">장례식장·장지 정보: 재단법인 한국장례문화진흥원 「전국 장사시설 현황」(2023.6, 공공데이터포털) · 문의 1577-2286 꽃안부</p>
@@ -444,7 +456,7 @@
     <div class="keybox hide" id="keyBox"><b>고칠 때 쓰는 링크 — 나만 간직하세요</b>
       <p>이 링크로 열면 내용을 고치고, 조문 글을 숨기고, 일찍 닫을 수 있어요. 고치면 이미 보낸 링크에도 바로 반영돼요. 이 기기에도 저장해 뒀어요.</p>
       <button type="button" onclick="copyEditLink()">고칠 때 쓰는 링크 복사</button></div>
-    <div class="acts"><button type="button" class="wide" onclick="closeSheet('doneSheet')">더 고치기</button></div>
+    <div class="acts"><button type="button" class="wide" id="doneMore" onclick="closeSheet('doneSheet')">더 고치기</button></div>
     <p class="note" id="doneNote"></p>
   </div></div></div>
 <div class="toast" id="toast"></div>
@@ -495,7 +507,7 @@ function mode(k){
   setHero(k);
   $("fF").classList.toggle("hide",k!=="f"); $("fW").classList.toggle("hide",k!=="w");
   $("aList").classList.toggle("is-w", k==="w"); document.body.classList.toggle("is-w-mode", k==="w");
-  $("nAcc").textContent = k==="f" ? "5" : "4"; $("nWr").textContent = k==="f" ? "6" : "5";
+  setQuick();
   $("wrTx").innerHTML = k==="f"
     ? '화환 보내기 칸 보이기<small>꽃안부가 빈소로 보내드려요. 끄면 \'화환은 정중히 사양합니다\'로 보여요.</small>'
     : '축하 화환 보내기 칸 보이기<small>신랑 측·신부 측을 골라 예식장으로 보내드려요.</small>';
@@ -505,6 +517,12 @@ function mode(k){
   $("rsvpSw").classList.toggle("hide", !(READY && RSVP_READY && k==="w"));
   preview();
 }
+var MORE=false;   // 부고에서 나머지 칸을 펼쳤는지
+function setQuick(){
+  document.body.classList.toggle("quick", K==="f" && !MORE && !EDIT && TY!=="t");
+  var n=0; [].forEach.call(document.querySelectorAll(".layout main section.sec"), function(x){ var b=x.querySelector("h2 > b"); if(b && x.offsetParent) b.textContent=++n; });
+}
+function openMore(){ MORE=true; setQuick(); var f=document.querySelector("#fF .opt"); if(f) f.scrollIntoView({behavior:"smooth",block:"start"}); }
 function setTheme(boxId, t){ document.querySelectorAll("#"+boxId+" .th").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-t")===t); }); }
 // 종교를 고르면 기본 인사말과 이름 옆 호칭 칸(직분·세례명·법명)이 따라 바뀐다
 function relUi(){
@@ -905,8 +923,7 @@ function setThanks(on){
   TY = on ? "t" : "";
   document.body.classList.toggle("ty-t", on);
   ["secFV","secWE","secAcc","secWr"].forEach(function(id){ var e=$(id); if(e) e.classList.toggle("hide", on); });
-  // 보이는 칸만 1,2,3… 다시 번호
-  [["fF"],["fW"]].forEach(function(x){ var n=0; [].forEach.call(document.querySelectorAll("#"+x[0]+" > section"), function(sec){ if(sec.classList.contains("hide")) return; var b=sec.querySelector("h2 > b"); if(b) b.textContent=++n; }); });
+  if(typeof K!=="undefined") setQuick();
   [].forEach.call(document.querySelectorAll(".msg-lib span"), function(sp){ sp.textContent = on ? "감사 인사 문구" : (sp.parentNode.getAttribute("onclick").indexOf("'f'")>=0 ? "31가지" : "39가지"); });
   if(typeof K!=="undefined") setHero(K);
   if($("ordList")){ ORD=null; drawOrd(); }
@@ -993,6 +1010,7 @@ function showDone(d, server, fresh, expIso){
   SMS=titleOf(d)+"\n"+(descOf(d)?descOf(d)+"\n":"")+LINK;
   $("smsBtn").href="sms:?&body="+encodeURIComponent(SMS);
   $("openBtn").href=LINK;
+  $("doneMore").textContent = fresh && server && d.k==="f" && !MORE && d.ty!=="t" ? "계좌 · 디자인 더하기" : "더 고치기";
   $("doneSheet").classList.add("on");
 }
 function copyText(t, msg){ try{ navigator.clipboard.writeText(t).then(function(){ toast(msg); }, function(){ prompt("길게 눌러 복사하세요", t); }); }catch(_){ prompt("길게 눌러 복사하세요", t); } }
@@ -1053,7 +1071,7 @@ function loadEdit(id, key, quiet){
     EDITLINK=location.origin+KPATH(x.j.data.k)+"?edit="+id+"#k="+key;
     saveMine({ id:id, key:key, k:x.j.data.k, t:titleOf(x.j.data), exp:x.j.expiresAt||"" });
     if(!quiet) fill(x.j.data);
-    renderMg(); renderMine(); busy(false);
+    renderMg(); renderMine(); busy(false); setQuick();
   });
 }
 function rsvpSummaryHtml(mg){
@@ -1126,6 +1144,7 @@ if(TY==="t"){
       toast("부고장·청첩장 내용을 가져왔어요");
     } }catch(_){}
 }
+setQuick();
 preview();
 </script>
 </body>
