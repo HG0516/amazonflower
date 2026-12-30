@@ -36,6 +36,46 @@
       localStorage.setItem('af_ref', JSON.stringify({ c: ref.toUpperCase(), t: Date.now() }));
     }
   } catch (_e) {}
+
+  // ── 꽃안부 앱(12/30) ── 폰은 자기 스토어만, 태블릿·PC 는 폰으로 찍을 QR 도 보여 준다.
+  // fromApp: 앱이 연 결제 화면(utm_source=app). 이미 앱을 쓰는 손님이라 앱 얘기를 하지 않는다.
+  var APP_IOS = 'https://apps.apple.com/kr/app/id6843596866';
+  function playUrl(where) {
+    return 'https://play.google.com/store/apps/details?id=com.kkotanbu.app&referrer='
+      + encodeURIComponent('utm_source=web&utm_medium=' + where);
+  }
+  var AF_APP = window.AF_APP = (function () {
+    var ua = navigator.userAgent || '', from = false;
+    try {
+      if (new URLSearchParams(location.search).get('utm_source') === 'app') sessionStorage.setItem('af_from_app', '1');
+      from = sessionStorage.getItem('af_from_app') === '1';
+    } catch (_e) {}
+    var os = /iPhone|iPod/.test(ua) ? 'ios' : (/Android/.test(ua) && /Mobile/.test(ua) ? 'android' : '');
+    return {
+      os: os, fromApp: from,
+      url: function (where) { return os === 'ios' ? APP_IOS : playUrl(where); },
+      /** 주문 완료 화면의 기념일 칸에 붙는 줄 */
+      doneHtml: function () {
+        if (from) return '';
+        if (os) return '<a class="btn-mini" style="display:flex;align-items:center;margin-top:8px;min-height:48px;box-sizing:border-box;text-decoration:none;" href="'
+          + AF_APP.url('done') + '" target="_blank" rel="noopener">꽃안부 앱</a>';
+        return '<div style="display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);">'
+          + '<img src="/icons/app-qr.png" alt="꽃안부 앱 QR" width="92" height="92" style="flex:none;background:#fff;border:1px solid var(--line);border-radius:var(--radius);">'
+          + '<div><b style="display:block;font-size:16px;color:var(--ink);">꽃안부 앱</b><span style="font-size:15px;color:var(--ink-soft);">폰으로 찍으면 열려요</span></div></div>';
+      }
+    };
+  })();
+  function appFooter() {
+    if (AF_APP.fromApp) return '';
+    var a = function (href, label) { return '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>'; };
+    return '<div class="af-ft-app' + (AF_APP.os ? '' : ' wide') + '">'
+      + (AF_APP.os ? '' : '<img src="/icons/app-qr.png" alt="꽃안부 앱 QR" width="104" height="104" loading="lazy">')
+      + '<b>꽃안부 앱</b><div>'
+      + (AF_APP.os !== 'android' ? a(APP_IOS, 'App Store') : '')
+      + (AF_APP.os !== 'ios' ? a(playUrl('footer'), 'Google Play') : '')
+      + '</div></div>';
+  }
+
   var BIZ = {
     company: '꽃안부 · 주식회사 아마존',
     owner: '권점숙',              // 대표자명
@@ -73,6 +113,15 @@
       + '.af-footer .af-ft-name{font-weight:800;color:#1f1d18;font-size:var(--fs-sub);margin-bottom:6px;}'
       + '.af-footer .af-ft-tel{display:block;font-size:18px;font-weight:700;color:#1f1d18;text-decoration:none;margin:2px 0 10px;letter-spacing:0.3px;}'
       + '.af-footer .af-ft-i{display:inline-block;margin-right:12px;}'
+      + '.af-footer .af-ft-app{margin:14px 0 16px;}'
+      + '.af-footer .af-ft-app b{display:block;margin-bottom:8px;font-size:15px;line-height:1.4;color:#1f1d18;}'
+      + '.af-footer .af-ft-app div{display:flex;gap:8px;}'
+      + '.af-footer .af-ft-app a{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;margin:0;box-sizing:border-box;'
+      + 'border:1px solid #dcd9cf;border-radius:6px;background:#fff;color:#1f1d18;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;}'
+      + '.af-footer .af-ft-app a:hover{border-color:#1f4733;}'
+      + '.af-footer .af-ft-app.wide{display:grid;grid-template-columns:104px auto;column-gap:18px;justify-content:center;text-align:left;}'
+      + '.af-footer .af-ft-app.wide img{grid-row:1/3;background:#fff;border:1px solid #dcd9cf;border-radius:6px;box-sizing:border-box;}'
+      + '.af-footer .af-ft-app.wide b{align-self:end;}'
       + '.af-footer .af-ft-links{margin-top:10px;}'
       + '.af-footer .af-ft-links a{color:#1f4733;font-weight:700;text-decoration:none;margin-right:14px;}'
       + '.af-footer .af-ft-insta{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:7px 12px;'
@@ -117,6 +166,7 @@
       + (BIZ.tel ? '<a class="af-ft-tel" href="tel:' + BIZ.tel.replace(/[^0-9]/g, '') + '">전화 주문·문의 ' + BIZ.tel + '</a>' : '')
       + '<a class="af-ft-tel" href="https://pf.kakao.com/_AXXBX/chat" target="_blank" rel="noopener">카카오톡 상담하기</a>'
       + info
+      + appFooter()
       + '<div class="af-ft-links"><a href="/my">주문·배송 조회</a><a href="/prices">전체 가격</a><a href="/faq">자주 묻는 것</a><a href="/wedding.html">웨딩 부케</a><a href="/funeral/">장례식장 근조화환</a><a href="/dday">기념일 계산기</a><a href="/msg">부고·축하 문자</a><a href="/money">축의금·조의금</a><a href="/age">칠순 계산기</a><a href="/bugo">무료 부고장</a><a href="/wedding-card">무료 청첩장</a><a href="/terms.html">이용약관</a><a href="/privacy.html">개인정보처리방침</a><a href="/business">법인·단체 주문</a><a href="sms:15772286?body=%5B%EB%8F%99%EB%84%A4%EA%BD%83%EC%A7%91%20%ED%8C%8C%ED%8A%B8%EB%84%88%20%EB%AC%B8%EC%9D%98%5D%20%EC%83%81%ED%98%B8%3A%20%2F%20%EC%A7%80%EC%97%AD%3A%20%2F%20%EC%97%B0%EB%9D%BD%EC%B2%98%3A">동네꽃집 파트너</a><a href="tel:' + (BIZ.tel || '').replace(/[^0-9]/g, '') + '">전화 주문</a></div>'
       // 인스타 — 제작 사진이 쌓여 있는데 지금껏 홈에서 가는 길이 없었다. 전 페이지 푸터에 한 줄.
       + '<a class="af-ft-insta" href="https://instagram.com/' + BIZ.insta + '" target="_blank" rel="noopener">'

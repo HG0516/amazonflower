@@ -150,6 +150,23 @@
   ],
   "redirects": [
     {
+      "source": "/app",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(iPhone|iPod).*" }],
+      "destination": "https://apps.apple.com/kr/app/id6843596866",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*Android.*" }],
+      "destination": "https://play.google.com/store/apps/details?id=com.kkotanbu.app&referrer=utm_source%3Dweb%26utm_medium%3Dqr",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "xn--49000-te3tz2rfwu.kr" }],
       "destination": "https://floweranbu.co.kr/$1?utm_source=domain&utm_medium=49000kr",

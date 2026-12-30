@@ -32,10 +32,20 @@
     });
   }
 </script>
-<!-- pwa-install.js('홈 화면에 추가' 배너) 제거 — 홈 배너와 겹침 + 추후 네이티브 앱 출시 예정(2026-07-18).
-     서비스워커 등록은 위 스크립트가 따로 하므로 오프라인 기능은 그대로 유지된다. -->
+<script>
+  // 아이폰 사파리의 애플 앱 띠. 앱에서 온 손님, 결제 결과, 바로 주문 화면에는 넣지 않는다.
+  (function(){
+    var from=/[?&]utm_source=app(&|$)/.test(location.search);
+    try { if(from) sessionStorage.setItem("af_from_app","1"); else from=sessionStorage.getItem("af_from_app")==="1"; } catch(e){}
+    // 결제에서 돌아왔거나 상품을 골라 온 주소. 뒤 스크립트가 주소를 지우므로 여기서 적어 두고 app-band.js 도 이 값을 본다.
+    window.AF_NO_BAND = from || /[?&](payresult|pc)=/.test(location.search);
+    if(/iPhone|iPod/.test(navigator.userAgent) && !window.AF_NO_BAND)
+      document.write('<meta name="apple-itunes-app" content="app-id=6843596866">');
+  })();
+</script>
 <script src="/address-search.js" defer></script>
-<script src="/footer.js?v=20261102a" defer></script>
+<script src="/footer.js?v=20261230a" defer></script>
+<script src="/app-band.js?v=20261230a" defer></script>
 <script src="/kakao-share.js?v=20261102a" defer></script>
 <script src="/bottom-nav.js?v=20261020d" defer></script>
 <script src="/season.js" defer></script>
@@ -735,7 +745,6 @@
   /* 시작 바 — 하단 탭(56px) 바로 위. 주문 중(body.ordering)엔 .home-sect 라 같이 숨는다. */
   .start-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 84; display: flex; gap: 8px; padding: 7px 12px calc(7px + env(safe-area-inset-bottom,0px)); background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgba(31,29,24,.06); }
   body.af-nav-on .start-bar { bottom: calc(56px + env(safe-area-inset-bottom,0px)); padding-bottom: 7px; }
-  body.af-pwa-open .start-bar { display: none; }
   body.af-start-on:not(.ordering) { padding-bottom: calc(70px + env(safe-area-inset-bottom,0px)); }
   body.af-start-on.af-nav-on:not(.ordering) { padding-bottom: calc(124px + env(safe-area-inset-bottom,0px)); }
   .sb-field { flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1.5px solid var(--accent); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink); font-family: var(--font-body); text-align: left; cursor: pointer; }
@@ -863,6 +872,7 @@
     .hm-dd-p a { display: block; padding: 9px 12px; border-radius: var(--radius); }
     .hm-dd-p a:hover { background: var(--line-soft); color: var(--ink); }
     .hm-dd-p small { display: block; font-size: 12.5px; font-weight: 400; color: var(--ink-faint); }
+    body.af-done .af-bn { display: none; }
     body.af-start-on:not(.ordering) .af-bn,
     body.af-start-on:not(.ordering) .start-bar,
     body.af-start-on:not(.ordering) .trust-row { display: none; }
@@ -4318,8 +4328,8 @@ function afCalBtns(o,label){
   return `<div style="margin-top:10px;">
       <div style="font-size:var(--fs-caption);color:var(--ink-soft);margin-bottom:6px;">${escapeHtml(label)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn-mini" style="flex:1;min-width:130px;min-height:48px;" onclick='afAddGcal(${j})'>구글 캘린더</button>
-        <button class="btn-mini" style="flex:1;min-width:130px;min-height:48px;" onclick='afAddIcs(${j})'>아이폰·기타 캘린더</button>
+        <button class="btn-mini" style="flex:1;min-width:160px;min-height:48px;white-space:nowrap;" onclick='afAddGcal(${j})'>구글 캘린더</button>
+        <button class="btn-mini" style="flex:1;min-width:160px;min-height:48px;white-space:nowrap;" onclick='afAddIcs(${j})'>아이폰·기타 캘린더</button>
       </div>
     </div>`;
 }
@@ -4446,6 +4456,8 @@ function afGiftCopy(btn){
   try{ navigator.clipboard.writeText(g.text+"\n"+g.url).then(done,function(){ prompt("이 링크를 복사해 주세요", g.url); }); }catch(e){ prompt("이 링크를 복사해 주세요", g.url); }
 }
 function renderDone(data,o){
+  // PC 완료 화면은 가운데 한 칸(12/30). 두 칸 홈의 오른쪽 자리가 빈 채로 남았다.
+  document.body.classList.remove("af-start-on"); document.body.classList.add("af-done");
   if(o && o.gift) return afRenderGiftDone(data,o);
   // 완료 화면에서는 주문 모드·하단 주문바 종료
   document.body.classList.remove("ordering","buybar-pad");
@@ -4484,6 +4496,7 @@ function renderDone(data,o){
         <div style="font-size:var(--fs-caption);color:var(--ink-soft);margin-bottom:10px;">내년 ${Number(dm[2])}월 ${Number(dm[3])}일 일주일 전에 알려 드려요. 받는 분 주소도 같이 저장돼서 그때 바로 보낼 수 있어요.</div>
         <button class="btn" style="width:100%;" onclick="afSaveAnnivDone('${escapeAttr(afAnnivLabel(o))}',${Number(dm[2])},${Number(dm[3])},'${escapeAttr(o.recipientName||"")}')">저장하기 (한 번이면 끝)</button>
         ${afYearlyCal(o,dm)}
+        ${window.AF_APP?AF_APP.doneHtml():""}
       </div>` : "";
   // 비회원에게도 '해마다 그날'을 준다. 화환 주문의 대다수가 비회원이고,
   // 캘린더는 가입·로그인·구독 어느 것도 요구하지 않는 유일한 재방문 장치다.
@@ -4492,6 +4505,7 @@ function renderDone(data,o){
         <div style="font-weight:700;color:var(--accent-deep);margin-bottom:6px;">내년 이맘때, 잊지 않으시게</div>
         <div style="font-size:var(--fs-caption);color:var(--ink-soft);">가입 없이 손님 폰 캘린더에 넣어 드려요. 매년 ${Number(dm[2])}월 ${Number(dm[3])}일 일주일 전에 알려 줍니다.</div>
         ${afYearlyCal(o,dm)}
+        ${window.AF_APP?AF_APP.doneHtml():""}
       </div>` : "";
   const memberCard = user ? annivCard : (guestAnniv + `
       <div style="background:var(--accent-soft);border:1px solid var(--accent);border-radius: var(--radius);padding:14px 16px;margin-top:12px;text-align:left;">
