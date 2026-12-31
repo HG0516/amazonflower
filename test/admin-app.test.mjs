@@ -1,7 +1,7 @@
 // 관리자 앱 서버(lib/admin-app.mjs): 매출 나누기·기간 비교·검수·확인함·알림
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addInbox, channelOf, checkOrder, closeInbox, handleAdminApp, readNote, runAdminPush, salesRange, summarizeMembers, summarizeSales, todoOf, wants } from "../lib/admin-app.mjs";
+import { addInbox, channelOf, checkOrder, closeInbox, dispatchNote, handleAdminApp, noteImage, readNote, runAdminPush, salesRange, summarizeMembers, summarizeSales, todoOf, wants } from "../lib/admin-app.mjs";
 
 const NOW = Date.parse("2026-12-30T05:00:00Z"); // 한국 12/30(수) 14:00
 const SU = "https://db.example.test", headers = { apikey: "k" };
@@ -73,6 +73,25 @@ test("말로 받은 주문: 모양이 틀린 값은 비운다", async () => {
   const r = await readNote("근조화환 7만9천원", { ask, now: NOW });
   assert.equal(r.fields.amount, 79000); assert.equal(r.fields.date, ""); assert.equal(r.fields.sender, "");
   assert.equal((await readNote("근조화환", { ask: async () => ({ ok: false }) })).ok, false);
+});
+test("캡처 사진으로 주문 초안: 사진이 맞을 때만 읽고, 저장하지 않는다", async () => {
+  let got; const ask = async (x) => { got = x; return { ok: true, text: '{"product":"근조화환","amount":0,"recipient":"홍길동"}' }; };
+  const image = "data:image/png;base64,iVBORw0KGgoAAAA=";
+  const f = fake(), [code, r] = await handleAdminApp({ body: { action: "note", image }, now: NOW, ask, ...f.ctx });
+  assert.equal(code, 200); assert.equal(r.fields.recipient, "홍길동"); assert.equal(r.fields.amount, 0);
+  assert.equal(got.content[0].source.media_type, "image/png"); assert.equal(Object.keys(f.files).length, 0);
+  assert.equal(noteImage("data:image/jpeg;base64,iVBORw0KGgoAAAA="), null); assert.equal(noteImage("https://x/y.png"), null);
+  assert.equal(noteImage("data:image/png;base64,iVBOR" + "A".repeat(4_000_000)), null);
+  got = null; assert.equal((await readNote("근조화환 하나", { image: "data:text/html;base64,AAAA", ask })).ok, false); assert.equal(got, null);
+});
+test("통화 글은 길어도 끝까지 읽는다", async () => {
+  let got; await readNote("네 ".repeat(1500) + "칠만구천원이요", { ask: async (x) => { got = x; return { ok: false }; }, now: NOW });
+  assert.ok(got.content.includes("칠만구천원이요"));
+});
+test("꽃집에 보낼 글: 카톡 확인함에 다시 안 쌓이고, 값은 안 들어간다", async () => {
+  const text = dispatchNote({ product_label: "근조화환 특", amount: 79000, event_date: "2027-01-05", event_time: "11:00", recipient_name: null, venue: "시흥장례식장 3호실", ribbon: "삼가 고인의 명복을 빕니다", sender_name: "한빛상사", sender_phone: "010-1234-5678" });
+  assert.ok(text.includes("1월 5일 11:00")); assert.ok(!/79|1234/.test(text));
+  assert.equal((await addInbox({ item: { text }, ...fake().ctx })).reason, "site_order");
 });
 test("회원: 가입 방법·이번 주·다시 주문", () => {
   const s = summarizeMembers([{ created_at: "2026-12-29T01:00:00Z", providerLabel: "카카오" }, { created_at: "2026-12-01T01:00:00Z", providerLabel: "네이버" }],

@@ -40,7 +40,7 @@ import {
   tgCall, webhookSecret, webhookUrl,
 } from "../lib/sent-photos.mjs";
 
-import { addInbox, closeInbox, handleAdminApp } from "../lib/admin-app.mjs";
+import { addInbox, closeInbox, dispatchNote, handleAdminApp } from "../lib/admin-app.mjs";
 
 export const config = { runtime: "nodejs" };
 
@@ -828,7 +828,7 @@ export default async function handler(req, res) {
         `주문 조회: ${ORIGIN}/my?o=${encodeURIComponent(oid)}`,
         "문의 1577-2286",
       ].join("\n");
-      return res.status(200).json({ ok: true, orderId: oid, customerNote });
+      return res.status(200).json({ ok: true, orderId: oid, customerNote, dispatchNote: channel === "visit" ? "" : dispatchNote(row) });
     }
 
     if (action === "deposit" || action === "void") {
