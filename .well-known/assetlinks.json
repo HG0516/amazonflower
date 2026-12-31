@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.kkotanbu.app",
-      "sha256_cert_fingerprints": ["E1:97:E8:0D:48:4D:1D:BA:09:DB:0C:80:FC:AC:2A:77:E0:8C:7A:CD:0E:B6:ED:AC:4D:AD:AB:37:D9:50:18:38"]
+      "sha256_cert_fingerprints": ["E1:97:E8:0D:48:4D:1D:BA:09:DB:0C:80:FC:AC:2A:77:E0:8C:7A:CD:0E:B6:ED:AC:4D:AD:AB:37:D9:50:18:38", "8F:8F:DA:82:5C:8B:C7:BD:DD:CA:E7:C2:4B:F6:F0:F6:9A:A4:D6:B2:5E:DA:CA:67:BE:99:68:E7:4D:23:53:15"]
     }
   }
 ]
