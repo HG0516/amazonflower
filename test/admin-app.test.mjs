@@ -84,6 +84,16 @@ test("캡처 사진으로 주문 초안: 사진이 맞을 때만 읽고, 저장�
   assert.equal(noteImage("data:image/png;base64,iVBOR" + "A".repeat(4_000_000)), null);
   got = null; assert.equal((await readNote("근조화환 하나", { image: "data:text/html;base64,AAAA", ask })).ok, false); assert.equal(got, null);
 });
+test("한 글에 주문이 둘이면 나눠서 준다", async () => {
+  const ask = async () => ({ ok: true, text: '{"orders":[{"product":"축하화환","sender":"가"},{"product":"축하화환","sender":"나","date":"내일"}]}' });
+  const r = await readNote("화환 두 개요", { ask, now: NOW });
+  assert.equal(r.fields.sender, "가"); assert.equal(r.more.length, 1); assert.equal(r.more[0].sender, "나"); assert.equal(r.more[0].date, "");
+});
+test("발인 시각은 도착할 날이 아니다", async () => {
+  const say = (date, time) => async () => ({ ok: true, text: JSON.stringify({ orders: [{ place: "온고을장례식장 · 발인 12월 10일 06:00", date, time }] }) });
+  const a = (await readNote("부고 글", { ask: say("2026-12-10", "06:00"), now: NOW })).fields; assert.equal(a.date + a.time, "");
+  const b = (await readNote("부고 글", { ask: say("2026-12-09", "15:00"), now: NOW })).fields; assert.equal(b.date + b.time, "2026-12-0915:00");
+});
 test("통화 글은 길어도 끝까지 읽는다", async () => {
   let got; await readNote("네 ".repeat(1500) + "칠만구천원이요", { ask: async (x) => { got = x; return { ok: false }; }, now: NOW });
   assert.ok(got.content.includes("칠만구천원이요"));
