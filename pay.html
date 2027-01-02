@@ -66,6 +66,7 @@
 </style>
 <script src="/footer.js?v=20261102a" defer></script>
 <script src="/va.js?v=20261025a" defer></script>
+<script src="/delivery-policy.js"></script>
 </head>
 <body>
 <div class="wrap" id="wrap">
@@ -102,13 +103,13 @@ function renderForm(oid, amt, token, label){
       <label class="f">보내는 분 성함
         <input id="sname" type="text" autocomplete="name" placeholder="예: 홍길동">
       </label>
-      <label class="f">연락처
-        <input id="sphone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">
+      <label class="f">연락처 (해외는 +국가번호)
+        <input id="sphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000">
       </label>
       <label class="f">받는 분 <span class="opt">(선택)</span>
         <input id="rname" type="text" placeholder="예: 김영수 / ○○병원 장례식장">
       </label>
-      <label class="f">받는 곳 · 희망일 <span class="opt">(선택)</span>
+      <label class="f">받는 곳 · 희망일 (한국 내 배송) <span class="opt">(선택)</span>
         <input id="rvenue" type="text" placeholder="예: 3호실 · 7/20 오전">
       </label>
       <label class="f">요청사항 <span class="opt">(선택)</span>
@@ -117,6 +118,7 @@ function renderForm(oid, amt, token, label){
       <div class="err" id="err"></div>
       <div id="pm" class="pm">
         <button type="button" class="pmb on" data-m="card"><b>카드 · 간편결제</b><i class="paychips" aria-label="고르실 수 있는 결제수단" style="font-style:normal;"><i class="pc pc-card">신용카드</i><i class="pc pc-naver">네이버페이</i><i class="pc pc-kakao">카카오페이</i><i class="pc pc-toss">토스페이</i></i></button>
+        <button type="button" class="pmb hidden" data-m="international"><b>해외 발급 카드</b><span>원화로 결제해요</span></button>
         <button type="button" class="pmb hidden" data-m="transfer"><b>계좌이체</b><span>내 은행 계좌에서 바로 이체 · 현금영수증 자동</span></button>
         <button type="button" class="pmb hidden" data-m="va"><b>계좌로 입금(가상계좌)</b><span>이 주문 전용 계좌가 나와요 · 입금되면 자동 확인</span></button>
       </div>
@@ -140,11 +142,12 @@ function renderForm(oid, amt, token, label){
   const pmBox = $("pm");
   fetch("/api/confirm-payment?config=1", { cache:"no-store" }).then(r => r.ok ? r.json() : null).then(c => {
     if(!c) return;
+    if(c.internationalCard) pmBox.querySelector('[data-m="international"]').classList.remove("hidden");
     if(c.transfer) pmBox.querySelector('[data-m="transfer"]').classList.remove("hidden");
     if(c.virtualAccount) pmBox.querySelector('[data-m="va"]').classList.remove("hidden");
   }).catch(()=>{});
   const PM_GO = { card: Number(amt).toLocaleString()+"원 결제하기", transfer: Number(amt).toLocaleString()+"원 계좌이체하기", va: "입금 계좌 받기" };
-  const PM_NOTE = { card: "결제하기를 누르면 카드·간편결제 창이 열립니다.",
+  const PM_NOTE = { international: "해외 발급 카드로 원화 결제합니다.", card: "결제하기를 누르면 카드·간편결제 창이 열립니다.",
     transfer: "누르면 계좌이체 창이 열려요. 은행을 고르고 이체하면 바로 끝나고, 현금영수증도 그 자리에서 신청돼요.",
     va: "누르면 이 주문 전용 입금 계좌가 나와요. 24시간 안에 입금해 주세요." };
   pmBox.querySelectorAll(".pmb").forEach(b => b.onclick = () => {
@@ -157,9 +160,10 @@ function renderForm(oid, amt, token, label){
   $("go").onclick = async function(){
     const err = $("err"); err.style.display = "none";
     const sname = $("sname").value.trim();
-    const sphone = $("sphone").value.trim();
+    const rawPhone = $("sphone").value.trim();
+    const sphone = rawPhone.startsWith("+") ? afDelivery.internationalPhone(rawPhone) : rawPhone;
     if(!sname){ err.textContent="보내는 분 성함을 입력해주세요."; err.style.display="block"; $("sname").focus(); return; }
-    if(sphone.replace(/\D/g,"").length < 9){ err.textContent="연락처를 정확히 입력해주세요."; err.style.display="block"; $("sphone").focus(); return; }
+    if(!sphone.startsWith("+") && sphone.replace(/\D/g,"").length < 9){ err.textContent="연락처를 정확히 입력해주세요."; err.style.display="block"; $("sphone").focus(); return; }
     if(!$("agreeAll").checked){ err.textContent="주문 내용과 약관에 동의해 주세요. (필수)"; err.style.display="block"; $("agreeAll").focus(); return; }
     if(!payment){ err.textContent="결제 모듈이 준비되지 않았어요. 새로고침 후 다시 시도해주세요."; err.style.display="block"; return; }
 
@@ -192,6 +196,7 @@ function renderForm(oid, amt, token, label){
       const escrowProducts = [{ id: oid, name: String(label).slice(0,100), code: "AFC", unitPrice: Number(amt), quantity: 1 }];
       await payment.requestPayment({
         method: method === "va" ? "VIRTUAL_ACCOUNT" : method === "transfer" ? "TRANSFER" : "CARD",
+        ...(method === "international" ? {card:{useInternationalCardOnly:true}} : {}),
         ...(method === "va" ? { virtualAccount:{ cashReceipt:{ type:"소득공제" }, validHours:24, escrowProducts } } : {}),
         ...(method === "transfer" ? { transfer:{ cashReceipt:{ type:"소득공제" }, escrowProducts } } : {}),
         amount:{ currency:"KRW", value: Number(amt) },
@@ -202,7 +207,7 @@ function renderForm(oid, amt, token, label){
         successUrl: location.origin + "/pay.html?payresult=success&t=" + encodeURIComponent(token) + "&label=" + encodeURIComponent(label),
         failUrl: location.origin + "/pay.html?payresult=fail",
         customerName: sname,
-        customerMobilePhone: sphone.replace(/[^0-9]/g,""),
+        ...(!sphone.startsWith("+") ? {customerMobilePhone: sphone.replace(/[^0-9]/g,"")} : {}),
       });
     }catch(e){
       console.error(e);
