@@ -98,6 +98,25 @@ async function fetchPageText(url) {
   if (!res.ok) {
     throw new Error(`페이지를 불러오지 못했습니다 (HTTP ${res.status})`);
   }
+  // 확장자가 없는 사진 주소도 응답 형식과 파일 헤더로 확인한다.
+  const media = (res.headers?.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (media.startsWith("image/")) {
+    const max = 3000000;
+    if (Number(res.headers.get("content-length")) > max) return { imageError: true };
+    const parts = [];
+    let size = 0;
+    for await (const part of res.body) {
+      size += part.length;
+      if (size > max) return { imageError: true };
+      parts.push(part);
+    }
+    const buf = Buffer.concat(parts);
+    const type = buf.subarray(0,3).toString("hex") === "ffd8ff" ? "image/jpeg"
+      : buf.subarray(0,8).toString("hex") === "89504e470d0a1a0a" ? "image/png"
+      : buf.toString("ascii",0,4) === "RIFF" && buf.toString("ascii",8,12) === "WEBP" ? "image/webp" : "";
+    if (!type || type !== media) return { imageError: true };
+    return { direct: { type: "image", source: { type:"base64", media_type:type, data:buf.toString("base64") } } };
+  }
   const html = await readHtml(res);
   const pageUrl = res.url || url;
   // 미리보기 요약·본문·페이지 안 데이터를 같이 읽는다(lib/parse-fix.mjs pageToText). 너무 길면 앞부분만(토큰 절약).
@@ -185,6 +204,9 @@ async function readByImages(html, pageUrl, reqStart) {
       return { type: "image", source: { type: "base64", media_type: ct, data: buf.toString("base64") } };
     } catch { return null; }
   }))).filter(Boolean).slice(0, 3);
+  return readPictures(got, left);
+}
+async function readPictures(got, left) {
   if (!got.length) return { n: 0 };
   const r = await askClaude({
     system: SYSTEM_PROMPT, maxTokens: 1024, timeoutMs: Math.max(6000, left() - 1000),
@@ -866,6 +888,16 @@ export default async function handler(req, res) {
       } catch (e) {
         await notifyRead({ url: parsed.toString(), why: `열기 실패: ${String((e && e.message) || e).slice(0, 120)}` });
         if (!pasted) throw e;
+      }
+      if (page?.direct || page?.imageError) {
+        if (page.direct) {
+          const photo = await readPictures([page.direct], () => 27000 - (Date.now() - reqStart));
+          if (photo.result && ["wedding", "funeral"].includes(photo.result.type)) {
+            return res.status(200).json({ ok: true, result: photo.result });
+          }
+        }
+        if (!pasted) return res.status(422).json({ error: "사진을 읽지 못했어요. 청첩장이나 부고를 캡처해서 올려 주세요." });
+        page = null;
       }
       if (page && page.hangul >= 8) { sourceText = page.text; how = "글자로"; }
       else if (page) {
