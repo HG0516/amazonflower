@@ -96,3 +96,7 @@ test("잘못된 코드는 표를 읽지 않는다", async () => {
     assert.equal((await handleGiftPost({ code: "x'y" }, ENV)).status, 404);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("선물 받는 분도 국내 주소만 입력", () => {
+  assert.match(checkGiftFill(good({ address: "Tokyo Shibuya 1" }), NOW).error, /주소/);
+});

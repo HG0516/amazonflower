@@ -51,6 +51,7 @@
 <script src="/season.js" defer></script>
 <script src="/promotions.js" defer></script>
 <script src="/meanings.js" defer></script>
+<script src="/delivery-policy.js"></script>
 <script src="/regions.js" defer></script>
 <script src="/photo-meta.js" defer></script><!-- 관리자 사진 위치 맞추기 값 입히기 -->
 <script src="/products.js"></script>
@@ -460,7 +461,7 @@
   .gift-note .gift-login { display: block; width: 100%; margin-top: 10px; }
   #confirmCard.gift-on #afLinkbar, #confirmCard.gift-on #afAddrBook, #confirmCard.gift-on [data-gift-hide],
   #confirmCard.gift-on #entranceBox, #confirmCard.gift-on .gift-hide-deliv { display: none !important; }
-  body.gift-mode #payMethods .pm-btn:not([data-m="card"]) { display: none !important; }
+  body.gift-mode #payMethods .pm-btn:not([data-m="card"]):not([data-m="international"]) { display: none !important; }
   /* 받는 분 연락처 — entrance-pw 는 flex 안에서만 폭이 나와서 단독 칸은 따로 준다 */
   .rcp-input { width: 100%; font-size: 16px; font-family: var(--font-body); padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); }
   .rcp-input:focus { outline: none; border-color: var(--accent); }
@@ -1215,8 +1216,9 @@
       <button type="button" id="sameAsRcpt" class="same-btn" style="display:none;" onclick="afSameAsRecipient(this)">받는 분 성함 그대로</button>
     </div>
     <input type="text" id="senderName" autocomplete="name" enterkeyhint="next" placeholder="예) 홍길동 · (주)KCC · ○○부 임직원 일동" oninput="syncRibbonLeft();clearErr(this);afNameHint()" />
-    <label class="fl">연락처 <span class="required-mark">(필수)</span> <span class="fl-sub">도착 사진을 이 번호로 보내 드려요</span></label>
-    <input type="tel" id="senderPhone" autocomplete="tel" enterkeyhint="done" placeholder="010-0000-0000" inputmode="tel" oninput="formatPhone(this);clearErr(this)" />
+    <label class="fl">연락처 <span class="required-mark">(필수)</span> <span class="fl-sub">해외 번호는 +와 국가번호부터 입력하세요</span></label>
+    <input type="tel" id="senderPhone" aria-describedby="abroadHelp" autocomplete="tel" enterkeyhint="done" placeholder="010-0000-0000" inputmode="tel" oninput="formatPhone(this);clearErr(this)" />
+    <div class="fl-sub" id="abroadHelp" hidden>해외 번호로는 문자가 발송되지 않아요. 주문번호를 보관해 주세요.</div>
     <div class="ribbon-only">
       <label class="fl">리본 문구 <span class="fl-sub">어떤 사이인지에 맞춰 골라 주세요</span></label>
       <div class="tone-tabs" id="toneTabs"></div>
@@ -1351,6 +1353,7 @@
       <div class="pm-label">결제 방법</div>
       <div class="pm-btns">
         <button type="button" class="pm-btn on" data-m="card" onclick="afPickMethod('card')"><b>카드 · 간편결제</b><span class="paychips" data-paychips="easy" aria-label="고르실 수 있는 결제수단"><i class="pc pc-card">신용카드</i><i class="pc pc-naver">네이버페이</i><i class="pc pc-kakao">카카오페이</i><i class="pc pc-toss">토스페이</i></span></button>
+        <button type="button" class="pm-btn hidden" data-m="international" onclick="afPickMethod('international')"><b>해외 발급 카드</b><span>원화로 결제해요</span></button>
         <button type="button" class="pm-btn hidden" data-m="transfer" onclick="afPickMethod('transfer')"><b>실시간 계좌이체</b><span>내 은행 계좌에서 바로 이체 · 현금영수증 자동 · 구매안전(에스크로) 선택 가능</span></button>
         <button type="button" class="pm-btn hidden" data-m="va" onclick="afPickMethod('va')"><b>가상계좌</b><span>주문마다 입금 계좌가 나와요 · 입금되면 자동으로 확인</span></button>
         <button type="button" class="pm-btn hidden" data-m="bank" onclick="afPickMethod('bank')"><b>무통장입금</b><span>기업은행 169-165982-04-025 (주)아마존</span></button>
@@ -1678,13 +1681,18 @@ function afToHm(v){
   if(m2){ var h=+m2[2]%12; if(m2[1]==="오후") h+=12; return ("0"+h).slice(-2)+":00"; }
   return null;
 }
-function afTodayIso(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+// Local calendar widgets read local fields. Supply the Seoul wall clock.
+function afSeoulNow(){
+  const d=new Date(Date.now()+9*3600000);
+  return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds());
+}
+function afTodayIso(){ var d=afSeoulNow(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
 
 // ── 커스텀 달력 + 도착 시간대 위젯 (받는 날짜·시간) — 네이티브 입력 대체 ──
 var dtCalYear=null, dtCalMonth=null, dtCalOpen=false;   // 달력은 접어 둔다(11/1). 오늘·내일·모레로 안 되면 '다른 날 고르기'로 연다.
 function dtToggleCal(){ dtCalOpen=!dtCalOpen; if(dtCalOpen) dtInitMonth(); dtRender(); }
 function dtInitMonth(){
-  var base=(order.date && /^\d{4}-\d{2}-\d{2}$/.test(order.date)) ? new Date(order.date+"T00:00:00") : new Date();
+  var base=(order.date && /^\d{4}-\d{2}-\d{2}$/.test(order.date)) ? new Date(order.date+"T00:00:00") : afSeoulNow();
   dtCalYear=base.getFullYear(); dtCalMonth=base.getMonth();
 }
 function dtSyncSlot(){   // order.time만 있고 슬롯 미정이면 추론
@@ -1709,7 +1717,7 @@ function dtRender(){
   var host=document.getElementById("dtWidget"); if(!host) return;
   if(dtCalYear==null) dtInitMonth();
   dtSyncSlot();
-  var today=new Date(); today.setHours(0,0,0,0);
+  var today=afSeoulNow(); today.setHours(0,0,0,0);
   var y=dtCalYear, m=dtCalMonth;
   var startDow=new Date(y,m,1).getDay(), daysIn=new Date(y,m+1,0).getDate();
   var canPrev=(y>today.getFullYear())||(y===today.getFullYear()&&m>today.getMonth());
@@ -1782,7 +1790,7 @@ function afEvSet(hm){
 }
 // 근조화환은 발인 날이 아니라 '지금 빈소로' — 오늘(마감 뒤면 내일) 당일중.
 function afFunNow(){
-  var now=new Date(), d=new Date(now);
+  var now=afSeoulNow(), d=new Date(now);
   if(now.getHours()>=afCutoffHour(now)) d.setDate(d.getDate()+1);
   return {date:afIsoOf(d), timeSlot:"today", time:"당일중"};
 }
@@ -1881,7 +1889,7 @@ function dtPick(iso){ order.date=iso; dtCalOpen=false; dtRender(); }
 function dtMove(delta){
   var y=dtCalYear, m=dtCalMonth+delta;
   if(m<0){m=11;y--;} else if(m>11){m=0;y++;}
-  var t=new Date();
+  var t=afSeoulNow();
   if(y<t.getFullYear()||(y===t.getFullYear()&&m<t.getMonth())) return;  // 과거 달 금지
   dtCalYear=y; dtCalMonth=m; dtRender();
 }
@@ -1938,10 +1946,10 @@ function afField(key,label,val){
   if(key==='date'){
     var iso=afToIsoDate(val); if(iso) order.date=iso;   // 자동입력 날짜는 달력에 반영
     setTimeout(dtRender,0);                              // afFields 삽입 직후 커스텀 달력 렌더
-    return `<div class="af-field"><label>받는 날짜 · 도착 시간</label><div id="dtWidget" class="dt-widget"></div></div>`;
+    return `<div class="af-field"><label>받는 날짜 · 도착 시간 (한국 시간)</label><div id="dtWidget" class="dt-widget"></div></div>`;
   }
   if(key==='time'){ return ""; }  // 시간은 달력 위젯의 '도착 시간대'로 통합
-  var search = key==='address' ? '<div class="addr-row"><button type="button" class="addr-search-btn" onclick="openPostcode(\'af_address\')">주소 검색</button><span class="addr-hint">동·호수는 찾은 뒤 이어서 적어 주세요</span></div>' : '';
+  var search = key==='address' ? '<div class="addr-row"><button type="button" class="addr-search-btn" onclick="openPostcode(\'af_address\')">주소 검색</button><span class="addr-hint">한국 주소만 배송해요. 동·호수도 적어 주세요.</span></div>' : '';
   var ph = afPh(key);
   var ekh = key==='address' ? 'next' : (key==='time'?'done':'next');
   return `
@@ -2091,7 +2099,7 @@ function applyParsed(r){
       <div class="af-input-wrap">
         <input type="text" id="af_${key}" value="${escapeAttr(val)}" oninput="order.${key}=this.value" placeholder="${afPh(key)}"/>
         ${val?'<span class="af-auto">자동</span>':''}
-      </div>${key==='address'?'<div class="addr-row"><button type="button" class="addr-search-btn" onclick="openPostcode(\'af_address\')">주소 검색</button><span class="addr-hint">동·호수는 찾은 뒤 이어서 적어 주세요</span></div>':''}</div>`;
+      </div>${key==='address'?'<div class="addr-row"><button type="button" class="addr-search-btn" onclick="openPostcode(\'af_address\')">주소 검색</button><span class="addr-hint">한국 주소만 배송해요. 동·호수도 적어 주세요.</span></div>':''}</div>`;
   let html="";
   html+=field("recipientName",afRcptLabel(),order.recipientName);
   if(isWed){ html+=field("groomName","신랑",order.groomName); html+=field("brideName","신부",order.brideName); }
@@ -3514,7 +3522,7 @@ function afPickMethod(m){
 // 예전엔 카드로 결제해도 '계산서를 이메일로 보내 드려요'가 떠서 법인 손님이 계산서를 기다렸다.
 function afCardPaid(p){ var m=String((p&&p.method)||""); return !/계좌이체|가상계좌|TRANSFER|VIRTUAL|MANUAL_BANK|BANK/.test(m) && !(p&&p.virtualAccount); }
 function afCorpCopy(){
-  var card = afPayMethod==="card";
+  var card = afPayMethod==="card" || afPayMethod==="international";
   var n=document.getElementById("corpNotice");
   if(n) n.innerHTML = card
     ? '카드로 결제하시면 <b>카드 영수증</b>이 증빙이 되어 계산서는 따로 나가지 않아요. 계산서가 꼭 필요하시면 1577-2286 으로 전화 주세요.'
@@ -3538,7 +3546,7 @@ function afLoadPayConfig(){
     var box=document.getElementById("payMethods");
     if(box){
       var shown=0;
-      [["transfer",c.transfer],["va",c.virtualAccount],["bank",c.bankTransfer]].forEach(function(x){
+      [["international",c.internationalCard],["transfer",c.transfer],["va",c.virtualAccount],["bank",c.bankTransfer]].forEach(function(x){
         var b=box.querySelector('[data-m="'+x[0]+'"]'); if(b && x[1]){ b.classList.remove("hidden"); shown++; }
       });
       box.classList.toggle("single", !shown);
@@ -3757,7 +3765,7 @@ function afConfirmNeeds(){
   else if(isFuneral && order.date && _ev && order.date===_ev)
     out.push({tag:"발인", msg:"발인 날("+order.eventTime+") 도착이에요. 발인 전에 닿을 수 있는지 사장님이 확인해 연락드립니다."});
   else if(isFuneral && order.date){
-    const _now=new Date(), _todayIso=afIsoOf(_now);
+    const _now=afSeoulNow(), _todayIso=afIsoOf(_now);
     if(order.date===_todayIso && (order.timeSlot==="today" || !order.timeSlot) && !afToHm(order.eventTime))
       out.push({tag:"발인", msg:"오늘 도착으로 주문하셨어요. 근조 화환은 발인 전에 닿아야 하니, 발인 시간을 전화로 알려 주시면 사장님이 맞춰 보내 드립니다. (1577-2286)"});
     else if(order.date===_todayIso && _now.getHours()>=afCutoffHour(_now))
@@ -3982,7 +3990,7 @@ function afValidateOrder(scope){
     if(scope==="delivery") return errs;
   }else{
   // 받는 곳 — 주소가 없으면 배달 자체가 불가능하다.
-  if(!has(order.address) && !has(order.venue)) add("받는 곳 주소를 알려 주세요.","af_address");
+  if(!afDelivery.koreanAddress(order.address)) add("주소 검색으로 한국 배송지를 입력해 주세요.","af_address");
 
   // 받는 분 — 화환은 빈소·홀이나 상주로도 찾아간다(장례식장 안내데스크가 확인해 준다).
   // 사람에게 직접 가는 꽃다발·관엽·난은 이름이 없으면 건넬 수가 없다.
@@ -3998,10 +4006,10 @@ function afValidateOrder(scope){
   if(!has(order.date)){
     add("받는 날짜를 골라 주세요.",null);
   }else{
-    const todayIso=afIsoOf(new Date());
+    const todayIso=afIsoOf(afSeoulNow());
     if(order.date < todayIso) add("지난 날짜로는 보낼 수 없어요. 날짜를 다시 골라 주세요.",null);
     else if(order.date === todayIso){
-      const now=new Date(), cut=afCutoffHour(now);
+      const now=afSeoulNow(), cut=afCutoffHour(now);
       if(now.getHours() >= cut)
         add(`오늘 배송은 ${cut}시까지 접수합니다. 다른 날짜를 고르시거나 전화(1577-2286) 주세요.`,null);
     }
@@ -4017,6 +4025,8 @@ function afValidateOrder(scope){
 
   // 보내는 분
   if(!has(order.senderName)) add("보내는 분 성함을 입력해 주세요.","senderName","senderCard");
+  if(order.senderPhone && order.senderPhone.trim().startsWith("+") && !afDelivery.internationalPhone(order.senderPhone))
+    add("국가번호와 전화번호를 확인해 주세요.","senderPhone","senderCard");
   if(!has(order.senderPhone)) add("연락처를 입력해 주세요.","senderPhone","senderCard");
   // 메시지 카드 — '카드 넣기'인데 비어 있으면 빈 카드가 간다.
   if(order.category==="basket" && afCardOn && !afMsgCardText())
@@ -4169,7 +4179,7 @@ async function requestPay(){
       successUrl:location.origin+"/?payresult=success",
       failUrl:location.origin+"/?payresult=fail",
       customerName:order.senderName,
-      customerMobilePhone:order.senderPhone.replace(/[^0-9]/g,""),
+      ...(!order.senderPhone.startsWith("+") ? {customerMobilePhone:order.senderPhone.replace(/[^0-9]/g,"")} : {}),
     };
     // 계좌이체·가상계좌 공통. 에스크로(구매안전)는 지정하지 않아 손님이 결제창에서 고른다
     // (전자상거래법은 현금 결제에 '고를 수 있게' 요구). 고르면 토스가 상품 정보를 요구해 주문 한 줄로 넘긴다.
@@ -4185,7 +4195,8 @@ async function requestPay(){
       await payment.requestPayment({ ...common, method:"VIRTUAL_ACCOUNT",
         virtualAccount:{ cashReceipt:_cashReceipt, validHours:24, escrowProducts:_escrowProducts } });
     } else {
-      await payment.requestPayment({ ...common, method:"CARD" });
+      if(method==="international" && !afPayCfg?.internationalCard) throw new Error("해외 카드 결제는 준비 중이에요.");
+      await payment.requestPayment({ ...common, method:"CARD", ...(method==="international" ? {card:{useInternationalCardOnly:true}} : {}) });
     }
   }catch(e){
     console.error(e);
@@ -4535,7 +4546,7 @@ function renderDone(data,o){
     kind:"va", bankName:_va.bankName, account:_va.accountNumber, holder:"", dueAt:_va.dueDate, depositorName:"" } : null);
   const _fmtDue = (iso)=>{ const t=Date.parse(iso||""); if(!isFinite(t)) return ""; const d=new Date(t);
     return (d.getMonth()+1)+"월 "+d.getDate()+"일 "+(d.getHours()<12?"오전 ":"오후 ")+((d.getHours()%12)||12)+"시"+(d.getMinutes()?" "+d.getMinutes()+"분":"")+"까지"; };
-  const _today = (o.date||"").slice(0,10)===afIsoOf(new Date());
+  const _today = (o.date||"").slice(0,10)===afIsoOf(afSeoulNow());
   const depositBox = dep ? `<div class="dep-box">
       <div class="dep-k">${dep.kind==="va"?"이 주문 전용 입금 계좌":"입금하실 계좌"}</div>
       <div class="dep-acct"><div class="no">${escapeHtml(dep.bankName||"")} ${escapeHtml(dep.account||"")}${dep.holder?`<small>예금주 ${escapeHtml(dep.holder)}</small>`:""}</div>
@@ -4562,7 +4573,7 @@ function renderDone(data,o){
   const _sphone = String(o.senderPhone||"").replace(/[^0-9]/g,"");
   // 12/8: 손님 문자는 문자 키(SOLAPI)가 있을 때만 간다. 키가 없는데 '보냈어요'라고 적어서 손님이 문자를 기다렸다.
   // 문자가 안 가면 이 화면이 주문번호를 볼 마지막 자리라, 남겨 두시라고 적고 나중에 찾는 길을 알려 준다.
-  const _smsOn = !!(afPayCfg && afPayCfg.giftSms);
+  const _smsOn = !String(o.senderPhone||"").startsWith("+") && !!(afPayCfg && afPayCfg.giftSms);
   const smsNote = (_sphone && _smsOn) ? `<div style="margin-top:10px;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;">주문 내용을 <b style="color:var(--ink);">${escapeHtml(_sphone.slice(0,3))}-****-${escapeHtml(_sphone.slice(-4))}</b> 로 문자 보내드렸어요. 도착 사진도 이 번호로 갑니다.</div>`
     : `<div style="margin-top:10px;font-size:var(--fs-caption);color:var(--ink-soft);text-align:left;line-height:1.7;">이 화면을 캡처해 두시면 편해요. 나중에는 <b style="color:var(--ink);">주문·배송 조회</b>에서 주문번호나 휴대폰 번호로 진행 상황과 영수증을 보실 수 있어요.</div>`;
   document.querySelector(".wrap").innerHTML=`
@@ -4897,6 +4908,11 @@ function showErr(el,m){ el.textContent=m; el.classList.remove("hidden"); }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // 연락처 자동 하이픈(입력 즉시 010-1234-5678 형태로 — 고령 입력 부담·오타 감소)
 function formatPhone(el){
+  if(el.id==="senderPhone"){
+    const abroad=el.value.trim().startsWith("+");
+    document.getElementById("abroadHelp").hidden=!abroad;
+    if(abroad){ el.value=el.value.trim().replace(/[\s().-]/g,""); return; }
+  }
   var v=(el.value||"").replace(/\D/g,"").slice(0,11), p;
   if(v.length<=3) p=v;
   else if(v.length<=7) p=v.slice(0,3)+"-"+v.slice(3);
@@ -5135,6 +5151,7 @@ function afApplyPendingRestore(){
      ["ribbonRight","ribbonRight"],["senderNote","senderNote"],["delivReq","delivReq"],
      ["delivReqCustom","delivReqCustom"],["entrancePw","entrancePw"],["recipientPhone","recipientPhone"]]
       .forEach(([k,id])=>{ const v=s[k]; if(v==null||v==="") return; order[k]=v; const el=document.getElementById(id); if(el) el.value=v; });
+    if(s.senderPhone && document.getElementById("senderPhone")) formatPhone(document.getElementById("senderPhone"));
     // 메시지 카드 — 저장된 문구가 있으면 '넣기'로, 꽃다발·바구니인데 문구가 없었으면 '안 넣기'였다.
     if(s.category==="basket"){
       const ta=document.getElementById("cardMessage");
@@ -5269,7 +5286,7 @@ function handleWorderParam(){
   const et=afToHm(P("et"))||"";
   let pDate="", pSlot="", pTime="";
   if(isFun && (P("v")||P("a"))){
-    const now=new Date(); const d=new Date(now);
+    const now=afSeoulNow(); const d=new Date(now);
     if(now.getHours()>=afCutoffHour(now)) d.setDate(d.getDate()+1);
     pDate=afIsoOf(d); pSlot="today"; pTime="당일중";
   } else if(isWed && afToIsoDate(P("d"))){

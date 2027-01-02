@@ -184,6 +184,7 @@
 <script src="/kakao-share.js?v=20261102a" defer></script>
 <script src="/bottom-nav.js?v=20261020d" defer></script>
 <script src="/va.js?v=20261025a" defer></script>
+<script src="/delivery-policy.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -222,8 +223,8 @@
       </div>
       <!-- 주문번호 없이 찾기(12/8): 휴대폰 번호 전체 + 주문하신 분 성함 → 목록 → 하나 고르면 위 조회와 같은 화면. api/order-meta type:"order-find" -->
       <div class="card" id="findForm" hidden>
-        <label class="fl" for="fph">주문하신 분 휴대폰 번호</label>
-        <input id="fph" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-0000-0000" enterkeyhint="next">
+        <label class="fl" for="fph">주문하신 분 휴대폰 번호 (해외는 +국가번호)</label>
+        <input id="fph" type="tel" inputmode="tel" maxlength="32" autocomplete="tel" placeholder="010-0000-0000" enterkeyhint="next">
         <label class="fl" for="fnm">주문하신 분 성함 <span class="hint">회사 이름도 돼요</span></label>
         <input id="fnm" type="text" maxlength="40" autocomplete="name" placeholder="예: 홍길동" enterkeyhint="search">
         <button class="btn" id="findGo">주문 찾기</button>
@@ -637,9 +638,10 @@
   var FIND_ST = { awaiting_deposit: "입금 대기", ordered: "준비 중", delivered: "배송 끝", canceled: "취소" };
   function find() {
     clearErr();
-    var phone = $("fph").value.replace(/[^0-9]/g, "");
+    var rawPhone = $("fph").value.trim();
+    var phone = rawPhone.startsWith("+") ? afDelivery.internationalPhone(rawPhone) : rawPhone.replace(/[^0-9]/g, "");
     var name = $("fnm").value.trim();
-    if (!/^01[016789][0-9]{7,8}$/.test(phone)) { showErr("휴대폰 번호를 모두 넣어주세요."); $("fph").focus(); return; }
+    if (!phone.startsWith("+") && !/^01[016789][0-9]{7,8}$/.test(phone)) { showErr("휴대폰 번호를 모두 넣어주세요."); $("fph").focus(); return; }
     if (name.replace(/\s/g, "").length < 2) { showErr("주문하신 분 성함을 넣어주세요."); $("fnm").focus(); return; }
     var btn = $("findGo");
     btn.disabled = true; btn.textContent = "찾는 중…";
