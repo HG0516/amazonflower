@@ -47,3 +47,8 @@ test("번호가 틀리면 DB 를 부르지 않고, 너무 자주 찾으면 막�
   for (let i = 0; i < 9; i++) last = await handleOrderFind({ phone: "1", name: "x" }, req, env, none);
   assert.equal(last.status, 429);
 });
+
+test("해외 주문 조회는 국가번호를 포함한 한 가지 형식으로만", () => {
+  assert.deepEqual(phoneForms(cleanPhone("+1 (202) 555-0147")), ["+12025550147"]);
+  assert.equal(cleanPhone("+121"), "");
+});

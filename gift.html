@@ -116,7 +116,7 @@
     var again = editing === true;
     grid('<h1>어디로 보내 드릴까요</h1>'
       + (again ? '<div class="note">예전 주소는 보여 드리지 않아요. 처음부터 다시 넣어 주세요.</div>' : "")
-      + '<label class="fl" for="addr">받으실 주소</label>'
+      + '<label class="fl" for="addr">받으실 주소 (한국만 가능)</label>'
       + '<input id="addr" type="text" autocomplete="street-address" readonly placeholder="눌러서 주소 찾기">'
       + '<label class="fl" for="detail">동, 호수 <small>(없으면 비워 두세요)</small></label>'
       + '<input id="detail" type="text" maxlength="100" autocomplete="off">'

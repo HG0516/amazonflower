@@ -164,3 +164,15 @@ test("다시 준비: 결제가 시작됐거나 금액이 다르면 막는다", {
   await confirmPayment(prep({ ...BASKET }, row.order_id), res);
   assert.equal(res.statusCode, 409);
 }));
+
+test("해외 연락처는 국가번호를 포함해 보관하고 한국으로만 배송", withEnv(ENV, async () => {
+  const international = { ...BASKET, senderPhone: "+44 7700 900123" };
+  const { res, row } = await pay(international, "AF20990101-INTL01", "pk_i1");
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  assert.equal(row.sender_phone, "+447700900123");
+  for (const edit of [{ address:"123 Main St, Toronto" }, { address:"", venue:"Tokyo" }, { senderPhone:"+1234567890123456" }]) {
+    const bad = await pay({ ...international, ...edit }, "AF20990101-INTL02", "pk_i2");
+    assert.equal(bad.res.statusCode, 400);
+    assert.equal(bad.calls.confirm, 0);
+  }
+}));

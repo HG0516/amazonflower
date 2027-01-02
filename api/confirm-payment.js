@@ -1,3 +1,4 @@
+import "../delivery-policy.js";
 import { orderMemberLine } from "../lib/order-membership.mjs";
 // api/confirm-payment.js
 // 토스페이먼츠 결제 승인 + 금액 위변조 검증 + 사장님(어머니) 두 분께 문자 알림.
@@ -364,6 +365,7 @@ function missingDelivery(order) {
 
   if (!has(o.address) && !has(o.venue) && !has(o.venueAddress)) return "받는 곳 주소가 비어 있습니다.";
 
+  if (!globalThis.afDelivery.koreanAddress(o.address || o.venueAddress)) return "한국 배송지 주소를 검색해 주세요.";
   if (isWreath) {
     // 화환은 빈소·홀이나 상주로도 찾아간다(장례식장 안내데스크가 확인해 준다).
     if (!has(o.recipientName) && !has(o.venueDetail) && !has(o.chiefMourner))
@@ -768,6 +770,11 @@ async function validateOrderRequest(req, orderId, amount, order, opts = {}) {
   }
 
   const productCode = order.productCode;
+  if (String(order.senderPhone || "").trim().startsWith("+")) {
+    const phone = globalThis.afDelivery.internationalPhone(order.senderPhone);
+    if (!phone) return { ok: false, status: 400, error: "국가번호와 전화번호를 확인해 주세요." };
+    order = { ...order, senderPhone: phone };
+  }
   const isCustom = !!order.customPay;
   // 주소 없는 꽃 선물: 주소·날짜는 받는 분이 나중에 넣는다. 주문번호 AFG 는 선물에만 쓴다.
   const isGift = order.gift === true;
@@ -1345,7 +1352,7 @@ export default async function handler(req, res) {
   // 주문서가 결제수단 버튼을 그릴 때 묻는다. Vercel 설정값 하나로 켜고 끈다(코드 배포 없이).
   if (req.method === "GET" && query.config) {
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json({ virtualAccount: virtualAccountEnabled(), bankTransfer: bankTransferEnabled(), transfer: transferEnabled(), gift: giftEnabled(), giftSms: !!(process.env.SOLAPI_API_KEY && process.env.SOLAPI_API_SECRET && process.env.SOLAPI_SENDER), points: pointsConfig() });
+    return res.status(200).json({ internationalCard: process.env.TOSS_INTERNATIONAL_CARD_ENABLED === "1", virtualAccount: virtualAccountEnabled(), bankTransfer: bankTransferEnabled(), transfer: transferEnabled(), gift: giftEnabled(), giftSms: !!(process.env.SOLAPI_API_KEY && process.env.SOLAPI_API_SECRET && process.env.SOLAPI_SENDER), points: pointsConfig() });
   }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "POST 요청만 지원합니다." });

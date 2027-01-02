@@ -25,7 +25,7 @@ function mockResponse() {
 }
 function withEnv(values, fn) {
   return async () => {
-    const keys = [...new Set([...Object.keys(values), "VIRTUAL_ACCOUNT_ENABLED", "BANK_TRANSFER_ENABLED", "TRANSFER_ENABLED",
+    const keys = [...new Set([...Object.keys(values), "TOSS_INTERNATIONAL_CARD_ENABLED", "VIRTUAL_ACCOUNT_ENABLED", "BANK_TRANSFER_ENABLED", "TRANSFER_ENABLED",
       "SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER", "PAYMENT_INTENTS_REQUIRED", "LIVE_PRICING",
       "ADMIN_AUTH_MODE", "ADMIN_OWNER_IDS", "CRON_SECRET", "REFUND_LINK_SECRET"])];
     const old = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
@@ -146,12 +146,14 @@ test("결제수단 설정 조회는 스위치를 그대로 알려준다", { conc
     const res = mockResponse();
     await confirmPayment({ method: "GET", headers: {}, query: { config: "1" } }, res);
     const { points, ...methods } = res.body;
-    assert.deepEqual(methods, { virtualAccount: false, bankTransfer: true, transfer: false, gift: false, giftSms: false });
+    assert.deepEqual(methods, { internationalCard: false, virtualAccount: false, bankTransfer: true, transfer: false, gift: false, giftSms: false });
     assert.equal(points.mode, "off", "적립금은 설정값이 없으면 꺼져 있다");
     const on = mockResponse();
     process.env.TRANSFER_ENABLED = "1";
+    process.env.TOSS_INTERNATIONAL_CARD_ENABLED = "1";
     await confirmPayment({ method: "GET", headers: {}, query: { config: "1" } }, on);
     assert.equal(on.body.transfer, true);
+    assert.equal(on.body.internationalCard, true);
   }));
 
 // ── 입금 웹훅 ──

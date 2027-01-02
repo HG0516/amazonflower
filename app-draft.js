@@ -33,7 +33,7 @@
 
     o.type = funeral ? "funeral" : (/結婚|華婚|결혼|화혼/.test(msg) && wreath ? "wedding" : "unknown");
     if (wreath) {
-      var p = splitPlace(place);
+      var p = root.afDelivery?.koreanAddress(place) ? { venue: "", address: place } : splitPlace(place);
       o.venue = p.venue; o.address = p.address; o.venueDetail = detail;
     } else {
       o.address = [place, detail].filter(Boolean).join(" ");
