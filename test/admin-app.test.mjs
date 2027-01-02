@@ -142,3 +142,18 @@ test("첫 폰 등록과 첫 점검 사이 주문을 한 번만 알리고 재로�
   assert.equal(f.push.length, 1);
   assert.equal(f.push[0].data.admin, "/admin/order/AF001");
 });
+
+test("대표 주문 검색은 띄어쓰기와 영문 대소문자를 무시하고 연락처를 제외한다", async () => {
+  const f = fake({ orders: Array.from({length: 31}, (_, i) => o({order_id:"AFTEST"+i, sender_name:"가나다", recipient_name:"마바사", venue:"가든 홀", address:"서울 강남", sender_phone:"private"})) });
+  const search = (query, offset) => handleAdminApp({ ...f.ctx, userId:"owner", now:NOW, body:{action:"search", query, offset} });
+  for (const query of ["afTest", "가 나다", "마바", "가든홀", "서울강남"]) {
+    const [code, result] = await search(query);
+    assert.equal(code, 200);
+    assert.equal(result.total, 31);
+    assert.equal(result.items.length, 30);
+    assert.equal(JSON.stringify(result).includes("private"), false);
+    assert.equal((await search(query, 30))[1].items.length, 1);
+  }
+  assert.equal((await search("  "))[0], 400);
+  assert.equal((await search("private"))[1].total, 0);
+});
