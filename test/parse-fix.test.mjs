@@ -456,3 +456,24 @@ test("붙여넣은 글과 캡처 사진도 매번 알린다", async () => {
   const p = await runRoute({ image: png }, () => htmlRes(""));
   assert.match(p.tg[0].text, /✅ 자동읽기 됨 \(캡처 사진\) · 사진으로/);
 });
+
+test("사진 링크는 확장자 없이도 실제 그림으로 한 번만 읽는다", async () => {
+  for (const [type, sig] of [["jpeg","ffd8ff"],["png","89504e470d0a1a0a"],["webp","524946460000000057454250"]]) {
+    let count = 0;
+    const { res, ai, tg } = await runRoute({ url:"https://pic.example.com/view?id=1" }, () => {
+      count++;
+      return new Response(Buffer.from(sig,"hex"),{headers:{"Content-Type":"image/"+type}});
+    });
+    assert.equal(count,1);
+    assert.equal(res.body.result.type,"wedding");
+    assert.equal(ai[0][0].source.media_type,"image/"+type);
+    assert.equal(tg.length,0);
+  }
+});
+test("잘못된 사진과 큰 파일은 그림 읽기에 보내지 않는다", async () => {
+  for (const bytes of [Buffer.from("not a photo"),Buffer.alloc(3000001)]) {
+    const { res, ai } = await runRoute({url:"https://pic.example.com/file.jpg"},()=>new Response(bytes,{headers:{"Content-Type":"image/jpeg"}}));
+    assert.equal(res.statusCode,422);
+    assert.equal(ai.length,0);
+  }
+});
