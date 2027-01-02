@@ -131,3 +131,14 @@ test("알림 설정: 폰 하나는 한 사람에게만, 이상한 주소는 거�
   assert.equal(c, 200); assert.equal(r.prefs.member, true); assert.ok(!("이상한것" in r.prefs)); assert.deepEqual(f.files["state/admin-push.json"].users.old.tokens, []);
   assert.equal((await handleAdminApp({ body: { action: "push-set", token: "http://x" }, userId: "me", ...f.ctx }))[0], 400);
 });
+
+test("첫 폰 등록과 첫 점검 사이 주문을 한 번만 알리고 재로그인해도 기준을 유지한다", async () => {
+  const f = fake({ orders: [o({ order_id: "AF001", status: "ordered", created_at: new Date(NOW + 1000).toISOString() })] });
+  const register = now => handleAdminApp({ ...f.ctx, now, userId: "me", body: { action: "push-set", token: "ExponentPushToken[aaaaaaaaaaaaaa]" } });
+  assert.equal((await register(NOW))[0], 200);
+  assert.equal((await register(NOW + 2000))[1].phones, 1);
+  await runAdminPush({ ...f.ctx, now: NOW + 3000 });
+  await runAdminPush({ ...f.ctx, now: NOW + 4000 });
+  assert.equal(f.push.length, 1);
+  assert.equal(f.push[0].data.admin, "/admin/order/AF001");
+});
